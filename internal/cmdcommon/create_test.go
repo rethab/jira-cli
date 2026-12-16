@@ -252,3 +252,50 @@ func TestResolveCustomFields(t *testing.T) {
 		assert.Error(t, err)
 	})
 }
+
+func TestRelevantUserKey(t *testing.T) {
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+
+	var requests int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests++
+		assert.Equal(t, "/rest/api/3/user/assignable/search", r.URL.Path)
+		assert.Equal(t, "TEST", r.URL.Query().Get("project"))
+
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`[
+			{"accountId": "5b10ac8d82e05b22cc7d4ef5", "displayName": "Jane Doe", "active": true},
+			{"accountId": "5b10a2844c20165700ede21g", "displayName": "Jane Doe", "active": true},
+			{"accountId": "5b10a2844c20165700ede22h", "displayName": "Joe Roe", "active": true}
+		]`))
+	}))
+	defer server.Close()
+
+	client := jira.NewClient(jira.Config{Server: server.URL}, jira.WithTimeout(3*time.Second))
+
+	t.Run("ambiguous name is an error instead of the first user", func(t *testing.T) {
+		requests = 0
+
+		key, err := relevantUserKey(client, "TEST", "Jane Doe")
+		require.Error(t, err)
+		assert.Empty(t, key)
+		assert.Contains(t, err.Error(), "accountid:5b10ac8d82e05b22cc7d4ef5")
+		assert.Contains(t, err.Error(), "accountid:5b10a2844c20165700ede21g")
+	})
+
+	t.Run("unique name is resolved to its account id", func(t *testing.T) {
+		key, err := relevantUserKey(client, "TEST", "Joe Roe")
+		require.NoError(t, err)
+		assert.Equal(t, "5b10a2844c20165700ede22h", key)
+	})
+
+	t.Run("account id makes no request", func(t *testing.T) {
+		requests = 0
+
+		key, err := relevantUserKey(client, "TEST", "accountid:5b10ac8d82e05b22cc7d4ef5")
+		require.NoError(t, err)
+		assert.Equal(t, "5b10ac8d82e05b22cc7d4ef5", key)
+		assert.Zero(t, requests)
+	})
+}

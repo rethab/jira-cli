@@ -171,6 +171,11 @@ func edit(cmd *cobra.Command, args []string) {
 	params.appendBody = cmdcommon.ResolveMentions(client, params.issueKey, project, params.appendBody, params.noInput)
 	params.prependBody = cmdcommon.ResolveMentions(client, params.issueKey, project, params.prependBody, params.noInput)
 
+	assignee, assigneeDef, err := resolveAssignee(client, project, params.issueKey, params.assignee)
+	if err != nil {
+		cmdutil.Failed("Nothing was updated: %s", err)
+	}
+
 	writes, err := v3Writes(client, params, local)
 	if err != nil {
 		cmdutil.Failed("Nothing was updated: %s", err)
@@ -211,7 +216,7 @@ func edit(cmd *cobra.Command, args []string) {
 
 	cmdutil.Success("Issue updated\n%s", cmdutil.GenerateServerBrowseURL(server, params.issueKey))
 
-	handleUserAssign(project, params.issueKey, params.assignee, client)
+	handleUserAssign(client, params.issueKey, assignee, assigneeDef)
 
 	if web, _ := cmd.Flags().GetBool("web"); web {
 		err := cmdutil.Navigate(server, params.issueKey)
@@ -409,33 +414,39 @@ func applyOriginalEstimateAnswer(params *editParams, issue *jira.Issue, answer s
 	}
 }
 
-func handleUserAssign(project, key, assignee string, client *jira.Client) {
-	if assignee == "" {
-		return
+// resolveAssignee returns the user to assign, or jira.AssigneeNone or jira.AssigneeDefault in
+// def. It runs before anything is saved, so an ambiguous name fails the whole edit rather
+// than leaving the other changes saved and the assignee not.
+func resolveAssignee(client *jira.Client, project, key, assignee string) (*jira.User, string, error) {
+	switch {
+	case assignee == "":
+		return nil, "", nil
+	case strings.EqualFold(assignee, cmdcommon.AssigneeUnassign):
+		return nil, jira.AssigneeNone, nil
+	case strings.EqualFold(assignee, jira.AssigneeDefault):
+		return nil, jira.AssigneeDefault, nil
 	}
-	if strings.EqualFold(assignee, cmdcommon.AssigneeUnassign) {
-		if err := api.ProxyAssignIssue(client, key, nil, jira.AssigneeNone); err != nil {
-			cmdutil.Failed("Unable to unassign user: %s", err.Error())
-		}
-		return
+	user, err := cmdcommon.FindUser(client, project, key, assignee, nil)
+	if err != nil {
+		return nil, "", fmt.Errorf("unable to find assignee: %w", err)
 	}
-	if strings.EqualFold(assignee, jira.AssigneeDefault) {
-		if err := api.ProxyAssignIssue(client, key, nil, jira.AssigneeDefault); err != nil {
-			cmdutil.Failed("Unable to set default assignee: %s", err.Error())
-		}
-		return
+	return user, "", nil
+}
+
+func handleUserAssign(client *jira.Client, key string, user *jira.User, def string) {
+	if err := assignIssue(client, key, user, def); err != nil {
+		cmdutil.Failed("Other changes were saved, but %s", err)
 	}
-	user, err := api.ProxyUserSearch(client, &jira.UserSearchOptions{
-		Query:    assignee,
-		Project:  project,
-		IssueKey: key,
-	})
-	if err != nil || len(user) == 0 {
-		cmdutil.Failed("Unable to find assignee")
+}
+
+func assignIssue(client *jira.Client, key string, user *jira.User, def string) error {
+	if user == nil && def == "" {
+		return nil
 	}
-	if err = api.ProxyAssignIssue(client, key, user[0], assignee); err != nil {
-		cmdutil.Failed("Unable to set assignee: %s", err.Error())
+	if err := api.ProxyAssignIssue(client, key, user, def); err != nil {
+		return fmt.Errorf("unable to set assignee: %w", err)
 	}
+	return nil
 }
 
 type editCmd struct {
@@ -751,7 +762,7 @@ func setFlags(cmd *cobra.Command) {
 	cmd.Flags().StringArray("custom-adf", []string{}, "Set a multi-line custom field to an Atlassian document read from a file, "+
 		"or - for standard input. Format <field>=<path|->, field by id or name like --custom; repeatable (Jira Cloud only)")
 	cmd.Flags().StringP("priority", "y", "", "Edit priority")
-	cmd.Flags().StringP("assignee", "a", "", "Edit assignee (email or display name)")
+	cmd.Flags().StringP("assignee", "a", "", "Edit assignee (email, display name, or accountid:ID)")
 	cmd.Flags().StringArrayP("label", "l", []string{}, "Append labels")
 	cmd.Flags().StringArrayP("component", "C", []string{}, "Replace components")
 	cmd.Flags().StringArray("fix-version", []string{}, "Add/Append release info (fixVersions)")

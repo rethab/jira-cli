@@ -52,24 +52,9 @@ func ResolveMentions(client *jira.Client, issueKey, project, body string, noInpu
 }
 
 func pickMention(query string, candidates []*jira.User) (*jira.User, error) {
-	labels := make([]string, 0, len(candidates))
-	seen := make(map[string]int)
-	for _, u := range candidates {
-		label := mention.Label(u)
-		labels = append(labels, label)
-		seen[label]++
-	}
-
 	// Two users can share a name when emails are hidden, and the prompt would
 	// show the same line twice.
-	options := make([]string, 0, len(candidates))
-	for i, u := range candidates {
-		label := labels[i]
-		if seen[label] > 1 {
-			label += " (" + mention.ID(u) + ")"
-		}
-		options = append(options, label)
-	}
+	options := DistinctLabels(candidates, mention.Label, mention.ID)
 
 	var idx int
 	err := survey.AskOne(&survey.Select{

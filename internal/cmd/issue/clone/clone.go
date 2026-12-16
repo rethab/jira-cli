@@ -73,6 +73,16 @@ func clone(cmd *cobra.Command, args []string) {
 
 	cp := cc.getActualCreateParams(project, issue)
 
+	// Resolved before cloning, so that an ambiguous name doesn't leave a clone behind that a
+	// second run would duplicate.
+	var assignee *jira.User
+	if cp.assignee != "" {
+		assignee, err = cmdcommon.FindUser(client, project, "", cp.assignee, nil)
+		if err != nil {
+			cmdutil.Failed("Nothing was cloned, unable to find assignee: %s", err)
+		}
+	}
+
 	clonedIssueKey, err := func() (string, error) {
 		s := cmdutil.Info(fmt.Sprintf("Cloning %s...", key))
 		defer s.Stop()
@@ -117,16 +127,7 @@ func clone(cmd *cobra.Command, args []string) {
 		go func() {
 			defer wg.Done()
 
-			user, err := api.ProxyUserSearch(client, &jira.UserSearchOptions{
-				Query:    cp.assignee,
-				Project:  project,
-				IssueKey: clonedIssueKey,
-			})
-			if err != nil || len(user) == 0 {
-				fmt.Println()
-				cmdutil.Failed("Unable to find assignee")
-			}
-			if err = api.ProxyAssignIssue(client, clonedIssueKey, user[0], jira.AssigneeDefault); err != nil {
+			if err := api.ProxyAssignIssue(client, clonedIssueKey, assignee, ""); err != nil {
 				fmt.Println()
 				cmdutil.Failed("Unable to set assignee: %s", err.Error())
 			}
@@ -286,7 +287,7 @@ func setFlags(cmd *cobra.Command) {
 	cmd.Flags().StringP("parent", "P", "", "Parent issue key")
 	cmd.Flags().StringP("summary", "s", "", "Issue summary or title")
 	cmd.Flags().StringP("priority", "y", "", "Issue priority")
-	cmd.Flags().StringP("assignee", "a", "", "Issue assignee (email or display name)")
+	cmd.Flags().StringP("assignee", "a", "", "Issue assignee (email, display name, or accountid:ID)")
 	cmd.Flags().StringArrayP("label", "l", []string{}, "Issue labels")
 	cmd.Flags().StringArrayP("component", "C", []string{}, "Issue components")
 	cmd.Flags().StringArrayP("replace", "H", []string{}, "Replace strings in summary and body. Format <search>:<replace>, eg: \"find me:replace with me\". "+
