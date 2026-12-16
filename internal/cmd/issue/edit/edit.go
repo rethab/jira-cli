@@ -410,32 +410,35 @@ func applyOriginalEstimateAnswer(params *editParams, issue *jira.Issue, answer s
 }
 
 func handleUserAssign(project, key, assignee string, client *jira.Client) {
+	if err := assignIssue(client, project, key, assignee); err != nil {
+		cmdutil.Failed("Error: %s", err.Error())
+	}
+}
+
+func assignIssue(client *jira.Client, project, key, assignee string) error {
 	if assignee == "" {
-		return
+		return nil
 	}
 	if strings.EqualFold(assignee, cmdcommon.AssigneeUnassign) {
 		if err := api.ProxyAssignIssue(client, key, nil, jira.AssigneeNone); err != nil {
-			cmdutil.Failed("Unable to unassign user: %s", err.Error())
+			return fmt.Errorf("unable to unassign user: %w", err)
 		}
-		return
+		return nil
 	}
 	if strings.EqualFold(assignee, jira.AssigneeDefault) {
 		if err := api.ProxyAssignIssue(client, key, nil, jira.AssigneeDefault); err != nil {
-			cmdutil.Failed("Unable to set default assignee: %s", err.Error())
+			return fmt.Errorf("unable to set default assignee: %w", err)
 		}
-		return
+		return nil
 	}
-	user, err := api.ProxyUserSearch(client, &jira.UserSearchOptions{
-		Query:    assignee,
-		Project:  project,
-		IssueKey: key,
-	})
-	if err != nil || len(user) == 0 {
-		cmdutil.Failed("Unable to find assignee")
+	user, err := cmdcommon.FindUser(client, project, key, assignee, nil)
+	if err != nil {
+		return fmt.Errorf("unable to find assignee: %w", err)
 	}
-	if err = api.ProxyAssignIssue(client, key, user[0], assignee); err != nil {
-		cmdutil.Failed("Unable to set assignee: %s", err.Error())
+	if err = api.ProxyAssignIssue(client, key, user, assignee); err != nil {
+		return fmt.Errorf("unable to set assignee: %w", err)
 	}
+	return nil
 }
 
 type editCmd struct {
@@ -751,7 +754,7 @@ func setFlags(cmd *cobra.Command) {
 	cmd.Flags().StringArray("custom-adf", []string{}, "Set a multi-line custom field to an Atlassian document read from a file, "+
 		"or - for standard input. Format <field>=<path|->, field by id or name like --custom; repeatable (Jira Cloud only)")
 	cmd.Flags().StringP("priority", "y", "", "Edit priority")
-	cmd.Flags().StringP("assignee", "a", "", "Edit assignee (email or display name)")
+	cmd.Flags().StringP("assignee", "a", "", "Edit assignee (email, display name, or accountid:ID)")
 	cmd.Flags().StringArrayP("label", "l", []string{}, "Append labels")
 	cmd.Flags().StringArrayP("component", "C", []string{}, "Replace components")
 	cmd.Flags().StringArray("fix-version", []string{}, "Add/Append release info (fixVersions)")

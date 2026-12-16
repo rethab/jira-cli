@@ -117,18 +117,9 @@ func clone(cmd *cobra.Command, args []string) {
 		go func() {
 			defer wg.Done()
 
-			user, err := api.ProxyUserSearch(client, &jira.UserSearchOptions{
-				Query:    cp.assignee,
-				Project:  project,
-				IssueKey: clonedIssueKey,
-			})
-			if err != nil || len(user) == 0 {
+			if err := assignClone(client, project, clonedIssueKey, cp.assignee); err != nil {
 				fmt.Println()
-				cmdutil.Failed("Unable to find assignee")
-			}
-			if err = api.ProxyAssignIssue(client, clonedIssueKey, user[0], jira.AssigneeDefault); err != nil {
-				fmt.Println()
-				cmdutil.Failed("Unable to set assignee: %s", err.Error())
+				cmdutil.Failed("Error: %s", err.Error())
 			}
 		}()
 	}
@@ -286,10 +277,21 @@ func setFlags(cmd *cobra.Command) {
 	cmd.Flags().StringP("parent", "P", "", "Parent issue key")
 	cmd.Flags().StringP("summary", "s", "", "Issue summary or title")
 	cmd.Flags().StringP("priority", "y", "", "Issue priority")
-	cmd.Flags().StringP("assignee", "a", "", "Issue assignee (email or display name)")
+	cmd.Flags().StringP("assignee", "a", "", "Issue assignee (email, display name, or accountid:ID)")
 	cmd.Flags().StringArrayP("label", "l", []string{}, "Issue labels")
 	cmd.Flags().StringArrayP("component", "C", []string{}, "Issue components")
 	cmd.Flags().StringArrayP("replace", "H", []string{}, "Replace strings in summary and body. Format <search>:<replace>, eg: \"find me:replace with me\". "+
 		"Split on the first colon, so only the replacement may contain colons")
 	cmd.Flags().Bool("web", false, "Open in web browser after successful cloning")
+}
+
+func assignClone(client *jira.Client, project, key, assignee string) error {
+	user, err := cmdcommon.FindUser(client, project, key, assignee, nil)
+	if err != nil {
+		return fmt.Errorf("unable to find assignee: %w", err)
+	}
+	if err = api.ProxyAssignIssue(client, key, user, jira.AssigneeDefault); err != nil {
+		return fmt.Errorf("unable to set assignee: %w", err)
+	}
+	return nil
 }

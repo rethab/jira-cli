@@ -62,6 +62,8 @@ PR asking for it.
 - `jira issue edit --original-estimate` [#801], `--template`, `--append-body`/`--prepend-body` (add to the end or
   start of the description), `--replace-body` (change text in place), and `--adf-body`/`--custom-adf` (write the
   description or a multi-line custom field as raw ADF, Cloud).
+- `jira issue assign --no-input`, and `accountid:ID` as the assignee there and in `-a` on `issue create|edit|clone`
+  (Cloud): assign without a prompt, and fail with the matching users' ids when a name is ambiguous.
 - `jira issue transitions --fields`: list the fields each transition's screen asks for.
 - `jira issue move --path [--yes]`: find and take the transitions to a status several steps away.
 - `jira issue view --description`: print only the summary and description. [#933]
@@ -415,6 +417,8 @@ $ jira issue create
 $ jira issue create -tBug -s"New Bug" -yHigh -lbug -lurgent -b"Bug description" --fix-version v2.0 --no-input
 ```
 
+`-a/--assignee` and `-r/--reporter` also accept `accountid:ID` on Jira Cloud.
+
 To attach epic to an issue on creation, you can use `-P/--parent` field. We call it parent because the semantics of epic
 has been changed in `next-gen` project.
 
@@ -515,6 +519,9 @@ $ jira issue edit ISSUE-1 -s"New Bug" -yHigh -lbug -lurgent -CBackend -b"Bug des
 
 # Use --no-input option to disable interactive prompt
 $ jira issue edit ISSUE-1 -s"New updated summary" --no-input
+
+# Assign by account id (Jira Cloud)
+$ jira issue edit ISSUE-1 -a accountid:5b10ac8d82e05b22cc7d4ef5 --no-input
 
 # Replacing a description that contains inline images or attachments would delete them,
 # so the command refuses unless you explicitly accept the loss
@@ -619,7 +626,19 @@ $ jira issue assign ISSUE-1 default
 
 # Unassign
 $ jira issue assign ISSUE-1 x
+
+# Assign by account id (Jira Cloud), without looking the user up
+$ jira issue assign ISSUE-1 accountid:5b10ac8d82e05b22cc7d4ef5
+
+# Fail instead of prompting when something is missing or the name is ambiguous
+$ jira issue assign ISSUE-1 "Jon Doe" --no-input
 ```
+
+A name or email that matches exactly one user is used as is, even if the search finds others with similar names. If
+several users match, `assign` asks you to pick one. With `--no-input`, or when standard input is not a terminal, it
+fails instead and lists the matching users with their `accountid:ID` (the username on Server and Data Center), so a
+script can pass the right one. `issue create`, `issue edit`, `issue clone` and `epic create` never prompt for the
+assignee and fail the same way.
 
 ![Assign issue to a user](.github/assets/assign.gif)
 

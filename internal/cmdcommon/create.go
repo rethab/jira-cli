@@ -9,7 +9,6 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 
-	"github.com/rethab/jira-cli/api"
 	"github.com/rethab/jira-cli/internal/cmdutil"
 	"github.com/rethab/jira-cli/pkg/jira"
 )
@@ -62,8 +61,8 @@ And, this field is mandatory when creating a sub-task.`)
 	cmd.Flags().StringP("summary", "s", "", prefix+" summary or title")
 	cmd.Flags().StringP("body", "b", "", prefix+" description")
 	cmd.Flags().StringP("priority", "y", "", prefix+" priority")
-	cmd.Flags().StringP("reporter", "r", "", prefix+" reporter (username, email or display name)")
-	cmd.Flags().StringP("assignee", "a", "", prefix+" assignee (username, email or display name)")
+	cmd.Flags().StringP("reporter", "r", "", prefix+" reporter (username, email, display name, or accountid:ID)")
+	cmd.Flags().StringP("assignee", "a", "", prefix+" assignee (username, email, display name, or accountid:ID)")
 	cmd.Flags().StringArrayP("label", "l", []string{}, prefix+" labels")
 	cmd.Flags().StringArrayP("component", "C", []string{}, prefix+" components")
 	cmd.Flags().StringArray("fix-version", []string{}, "Release info (fixVersions)")
@@ -216,14 +215,21 @@ func GetRelevantUser(client *jira.Client, project string, user string) string {
 	if user == "" {
 		return ""
 	}
-	u, err := api.ProxyUserSearch(client, &jira.UserSearchOptions{
-		Query:   user,
-		Project: project,
-	})
-	if err != nil || len(u) == 0 {
-		cmdutil.Failed("Unable to find associated user for %s", user)
+	key, err := RelevantUserKey(client, project, user)
+	if err != nil {
+		cmdutil.Failed("%s", err.Error())
 	}
-	return GetUserKeyForConfiguredInstallation(u[0])
+	return key
+}
+
+// RelevantUserKey is GetRelevantUser that returns the error instead of exiting. An ambiguous
+// name is an error rather than the first search result, which can be the wrong person.
+func RelevantUserKey(client *jira.Client, project string, user string) (string, error) {
+	u, err := FindUser(client, project, "", user, nil)
+	if err != nil {
+		return "", err
+	}
+	return GetUserKeyForConfiguredInstallation(u), nil
 }
 
 // GetRelevantAssignee finds and returns a valid assignee based on user input. The "x" and
