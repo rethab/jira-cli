@@ -62,6 +62,8 @@ PR asking for it.
 - `jira issue edit --original-estimate` [#801], `--template`, `--append-body`/`--prepend-body` (add to the end or
   start of the description), `--replace-body` (change text in place), and `--adf-body`/`--custom-adf` (write the
   description or a multi-line custom field as raw ADF, Cloud).
+- `jira issue create --body-format wiki` and `--adf-body`: send the description as wiki markup or raw ADF (Cloud)
+  without Markdown conversion. [#1023]
 - `jira issue assign --no-input`, and `accountid:ID` (Cloud) there, in `-a` on `issue create|edit|clone`, `epic create`
   and in `-r`: assign without a prompt, and fail with the matching users' ids when a name is ambiguous.
 - `jira issue transitions --fields`: list the fields each transition's screen asks for.
@@ -105,6 +107,7 @@ The fork also fixes a number of open upstream bugs; see the [commit history](htt
 [#1002]: https://github.com/ankitpokhrel/jira-cli/issues/1002
 [#1005]: https://github.com/ankitpokhrel/jira-cli/issues/1005
 [#1006]: https://github.com/ankitpokhrel/jira-cli/issues/1006
+[#1023]: https://github.com/ankitpokhrel/jira-cli/pull/1023
 
 ## Supported platforms
 > [!NOTE]
@@ -480,6 +483,32 @@ $ echo "Description from stdin" | jira issue create -s"Summary" -tTask
 
 ![Markdown render preview](.github/assets/markdown.jpg)
 > The preview above shows a Markdown template passed in JiraCLI and how it is rendered in the Jira UI.
+
+The description is always read as Markdown and converted to Jira wiki markup, so text that is already wiki markup
+can come out altered (`*bold*` becomes italic, `# item` a heading, and the contents of `{code}` blocks are escaped).
+To keep it as it is, pass `--body-format wiki`. The text of `--body`, `--template`, standard input or the editor is
+then sent unchanged, on Jira Cloud and Server/Data Center. `@[Name]` mentions are still resolved.
+
+```sh
+$ jira issue create -tTask -s"From template" --template ./task.wiki --body-format wiki --no-input
+
+$ jira issue create -tTask -s"Inline" -b $'h2. Steps\n# first\n# second\n\n{panel:title=Note}Check it{panel}' --body-format wiki
+```
+
+To write the description as an [Atlassian document](https://developer.atlassian.com/cloud/jira/platform/apis/document/structure/)
+(ADF) instead, pass `--adf-body` with a file, or `-` for standard input. The document is sent to Jira unchanged,
+which is how to use nodes that wiki markup can't express, like status lozenges or expand sections. The shape is what
+`.fields.description` of `jira issue view --raw` holds. Jira validates the document and its error is shown. This needs
+Jira Cloud, and can't be combined with `--body`, `--template` or `--body-format`; `@[Name]` mentions are not resolved.
+The issue is then created through the v3 API, where Jira expects `--custom` values of multi-line text fields to be
+ADF as well, so it rejects plain strings for them.
+
+```sh
+$ jira issue create -tTask -s"From ADF" --adf-body ./task.adf.json --no-input
+
+# Copy the description of another issue
+$ jira issue view ISSUE-1 --raw | jq '.fields.description' | jira issue create -tTask -s"Copy" --adf-body -
+```
 
 On Jira Cloud, a bare URL of an issue on your site (`https://<site>.atlassian.net/browse/ABC-1`) in the description
 becomes a smart link that shows the issue's summary and status. This also applies to `jira issue edit`,
