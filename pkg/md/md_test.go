@@ -413,3 +413,44 @@ func TestFromJiraMDKeepsMeaningOfEscapedMarkdown(t *testing.T) {
 		})
 	}
 }
+
+func TestToJiraMDUnderline(t *testing.T) {
+	cases := []struct {
+		name     string
+		input    string
+		expected string
+	}{
+		{name: "u tag", input: "a <u>text</u> b", expected: "a +text+ b"},
+		{name: "ins tag", input: "a <ins>text</ins> b", expected: "a +text+ b"},
+		{name: "upper case", input: "a <U>text</U> and <INS>more</INS>", expected: "a +text+ and +more+"},
+		{name: "inside strong", input: "**<u>both</u>**", expected: "*+both+*"},
+		{name: "around strong", input: "<u>**both**</u>", expected: "+*both*+"},
+		{name: "around link", input: "<u>[link](https://example.com)</u>", expected: "+[link|https://example.com]+"},
+		{name: "heading", input: "# <u>Title</u>", expected: "h1. +Title+"},
+		{name: "list item", input: "- <u>item</u>", expected: "* +item+"},
+		{name: "table cell", input: "| h |\n|---|\n| <u>c</u> |", expected: "||h||\n|+c+|"},
+		{name: "plus inside stays escaped", input: "<u>text with 1 + 2</u>", expected: "+text with 1 \\+ 2+"},
+		{name: "code span", input: "`<u>code</u>`", expected: "{{<u>code</u>}}"},
+		{name: "code block", input: "```\n<u>x</u>\n```", expected: "{code}\n<u>x</u>\n{code}"},
+		{name: "escaped tags", input: "\\<u>x\\</u>", expected: "<u>x</u>"},
+		{name: "unpaired", input: "a <u>open only", expected: "a open only"},
+		{name: "mismatched names", input: "a <u>x</ins> b", expected: "a x b"},
+		{name: "across paragraphs", input: "<u>a\n\nb</u>", expected: "a\n\nb"},
+		{name: "empty pair", input: "<u></u>", expected: ""},
+		{name: "attributes are not recognized", input: "a <u class=\"x\">text</u> b", expected: "a text b"},
+		{name: "bare wiki syntax stays escaped", input: "+text+", expected: "\\+text\\+"},
+		{
+			name:     "mention",
+			input:    "[~accountid:000000:00000000-0000-0000-0000-000000000000] <u>x</u>",
+			expected: "[~accountid:000000:00000000-0000-0000-0000-000000000000] +x+",
+		},
+		{name: "block separation", input: "<u>x</u>\n\n# H", expected: "+x+\n\nh1. H"},
+		{name: "block separation before list", input: "<u>x</u>\n\n- a", expected: "+x+\n\n* a"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.expected, ToJiraMD(tc.input))
+		})
+	}
+}

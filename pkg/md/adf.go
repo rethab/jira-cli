@@ -28,9 +28,10 @@ func ToADF(markdown string, opts ...Option) *adf.ADF {
 	ast, nonce, mentions := parse(markdown)
 
 	b := &adfBuilder{
-		options:  o,
-		mentions: mentions,
-		marker:   regexp.MustCompile(regexp.QuoteMeta(nonce) + `(\d+)` + regexp.QuoteMeta(nonce)),
+		options:    o,
+		mentions:   mentions,
+		underlines: underlineSpans(ast),
+		marker:     regexp.MustCompile(regexp.QuoteMeta(nonce) + `(\d+)` + regexp.QuoteMeta(nonce)),
 	}
 
 	return &adf.ADF{Version: 1, DocType: "doc", Content: b.blocks(ast)}
@@ -38,8 +39,9 @@ func ToADF(markdown string, opts ...Option) *adf.ADF {
 
 type adfBuilder struct {
 	options
-	mentions []string
-	marker   *regexp.Regexp
+	mentions   []string
+	marker     *regexp.Regexp
+	underlines map[*bf.Node]bool
 }
 
 func (b *adfBuilder) blocks(parent *bf.Node) []*adf.Node {
@@ -141,6 +143,7 @@ func (b *adfBuilder) tableRows(table *bf.Node) []*adf.Node {
 // enclosing emphasis, strong, strike and link nodes.
 func (b *adfBuilder) inlines(parent *bf.Node, marks []adf.MarkNode) []*adf.Node {
 	var out []*adf.Node
+	active := marks
 	for n := parent.FirstChild; n != nil; n = n.Next {
 		switch n.Type {
 		case bf.Text:
@@ -151,27 +154,34 @@ func (b *adfBuilder) inlines(parent *bf.Node, marks []adf.MarkNode) []*adf.Node 
 				n = n.Next
 				literal.Write(n.Literal)
 			}
-			out = append(out, b.textNodes(literal.String(), marks)...)
+			out = append(out, b.textNodes(literal.String(), active)...)
 		case bf.Emph:
-			out = append(out, b.inlines(n, withMark(marks, adf.MarkEm, nil))...)
+			out = append(out, b.inlines(n, withMark(active, adf.MarkEm, nil))...)
 		case bf.Strong:
-			out = append(out, b.inlines(n, withMark(marks, adf.MarkStrong, nil))...)
+			out = append(out, b.inlines(n, withMark(active, adf.MarkStrong, nil))...)
 		case bf.Del:
-			out = append(out, b.inlines(n, withMark(marks, adf.MarkStrike, nil))...)
+			out = append(out, b.inlines(n, withMark(active, adf.MarkStrike, nil))...)
 		case bf.Link:
-			out = append(out, b.link(n, marks)...)
+			out = append(out, b.link(n, active)...)
 		case bf.Image:
-			out = append(out, b.image(n, marks)...)
+			out = append(out, b.image(n, active)...)
 		case bf.Code:
 			if len(n.Literal) > 0 {
-				out = append(out, textNode(b.restore(string(n.Literal)), codeMarks(marks)))
+				out = append(out, textNode(b.restore(string(n.Literal)), codeMarks(active)))
 			}
 		case bf.Hardbreak, bf.Softbreak:
 			out = append(out, &adf.Node{NodeType: adf.InlineNodeHardBreak})
 		case bf.HTMLSpan:
-			out = append(out, b.textNodes(string(n.Literal), marks)...)
+			if open, ok := b.underlines[n]; ok {
+				active = marks
+				if open {
+					active = withUnderline(marks)
+				}
+				continue
+			}
+			out = append(out, b.textNodes(string(n.Literal), active)...)
 		default:
-			out = append(out, b.inlines(n, marks)...)
+			out = append(out, b.inlines(n, active)...)
 		}
 	}
 	return trimBreaks(out)
@@ -301,6 +311,15 @@ func withMark(marks []adf.MarkNode, t adf.NodeType, attrs any) []adf.MarkNode {
 	out := make([]adf.MarkNode, 0, len(marks)+1)
 	out = append(out, marks...)
 	return append(out, adf.MarkNode{MarkType: t, Attributes: attrs})
+}
+
+// withUnderline skips marks that already underline, as in <u>**<u>x</u>**</u>,
+// because Jira rejects a duplicate mark.
+func withUnderline(marks []adf.MarkNode) []adf.MarkNode {
+	if slices.ContainsFunc(marks, func(m adf.MarkNode) bool { return m.MarkType == adf.MarkUnderline }) {
+		return marks
+	}
+	return withMark(marks, adf.MarkUnderline, nil)
 }
 
 // Jira only accepts the code mark together with a link.

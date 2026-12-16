@@ -65,6 +65,8 @@ func ToJiraMD(md string, opts ...Option) string {
 	// link text.
 	ast, nonce, restore := parse(md)
 
+	underlines := underlineSpans(ast)
+
 	renderer := &cf.Renderer{Flags: cf.IgnoreMacroEscaping}
 
 	// The renderer only ends a block with a newline if it has recorded
@@ -75,6 +77,17 @@ func ToJiraMD(md string, opts ...Option) string {
 	outputMarker := bf.NewNode(bf.Emph)
 
 	var buf bytes.Buffer
+
+	// Verbatim text is rendered as a placeholder because the renderer would
+	// escape it, and the marker keeps the block separation intact.
+	emitVerbatim := func(s string) {
+		restore = append(restore, s)
+		text := bf.NewNode(bf.Text)
+		text.Literal = []byte(placeholder(nonce, len(restore)-1))
+		renderer.RenderNode(&buf, text, true)
+		renderer.RenderNode(io.Discard, outputMarker, true)
+	}
+
 	ast.Walk(func(node *bf.Node, entering bool) bf.WalkStatus {
 		// Jira wiki image syntax (!url!) has no place for alt text, so the
 		// image node's children (the alt text) must be skipped, otherwise
@@ -95,13 +108,13 @@ func ToJiraMD(md string, opts ...Option) string {
 		if node.Type == bf.Link && o.issueURL != nil && isBareLink(node) && o.issueURL.Match(node.Destination) {
 			if entering {
 				url := string(node.Destination)
-				restore = append(restore, "["+url+"|"+url+"|smart-link]")
-				text := bf.NewNode(bf.Text)
-				text.Literal = []byte(placeholder(nonce, len(restore)-1))
-				renderer.RenderNode(&buf, text, true)
-				renderer.RenderNode(io.Discard, outputMarker, true)
+				emitVerbatim("[" + url + "|" + url + "|smart-link]")
 			}
 			return bf.SkipChildren
+		}
+		if _, ok := underlines[node]; ok && node.Type == bf.HTMLSpan {
+			emitVerbatim("+")
+			return bf.GoToNext
 		}
 		status := renderer.RenderNode(&buf, node, entering)
 		if node.Type == bf.Text && len(node.Literal) > 0 {
