@@ -62,8 +62,8 @@ PR asking for it.
 - `jira issue edit --original-estimate` [#801], `--template`, `--append-body`/`--prepend-body` (add to the end or
   start of the description), `--replace-body` (change text in place), and `--adf-body`/`--custom-adf` (write the
   description or a multi-line custom field as raw ADF, Cloud).
-- `jira issue assign --no-input`, and `accountid:ID` as the assignee there and in `-a` on `issue create|edit|clone`
-  (Cloud): assign without a prompt, and fail with the matching users' ids when a name is ambiguous.
+- `jira issue assign --no-input`, and `accountid:ID` (Cloud) there, in `-a` on `issue create|edit|clone`, `epic create`
+  and in `-r`: assign without a prompt, and fail with the matching users' ids when a name is ambiguous.
 - `jira issue transitions --fields`: list the fields each transition's screen asks for.
 - `jira issue move --path [--yes]`: find and take the transitions to a status several steps away.
 - `jira issue view --description`: print only the summary and description. [#933]
@@ -638,7 +638,7 @@ A name or email that matches exactly one user is used as is, even if the search 
 several users match, `assign` asks you to pick one. With `--no-input`, or when standard input is not a terminal, it
 fails instead and lists the matching users with their `accountid:ID` (the username on Server and Data Center), so a
 script can pass the right one. `issue create`, `issue edit`, `issue clone` and `epic create` never prompt for the
-assignee and fail the same way.
+assignee and fail the same way, before anything is created or changed.
 
 ![Assign issue to a user](.github/assets/assign.gif)
 
@@ -1160,7 +1160,8 @@ $ jira epic list KEY-1 --order-by rank --reverse
 ```
 
 #### Create
-Creating an epic is the same as creating the issue except you also need to provide an epic name.
+Creating an epic is the same as creating the issue except you also need to provide an epic name. `-a/--assignee` and
+`-r/--reporter` also accept `accountid:ID` on Jira Cloud.
 
 ```sh
 # Create an issue using an interactive prompt

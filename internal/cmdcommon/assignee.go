@@ -82,19 +82,6 @@ func FindUser(client *jira.Client, project, issueKey, input string, pick mention
 	return resolveUser(input, local, AssignableUsers(client, project, issueKey), pick)
 }
 
-// AssignUser assigns the issue to the one user input names, and fails rather than guess when
-// the name is ambiguous.
-func AssignUser(client *jira.Client, project, key, input string) error {
-	user, err := FindUser(client, project, key, input, nil)
-	if err != nil {
-		return fmt.Errorf("unable to find assignee: %w", err)
-	}
-	if err = api.ProxyAssignIssue(client, key, user, ""); err != nil {
-		return fmt.Errorf("unable to set assignee: %w", err)
-	}
-	return nil
-}
-
 // DistinctLabels labels users for a prompt and appends id(u) to the labels that would appear
 // twice, since the prompt answers with the first of identical lines.
 func DistinctLabels(users []*jira.User, label, id func(*jira.User) string) []string {

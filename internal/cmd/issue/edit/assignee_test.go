@@ -41,11 +41,18 @@ func TestAssignIssue(t *testing.T) {
 	client := jira.NewClient(jira.Config{Server: server.URL}, jira.WithTimeout(3*time.Second))
 
 	reset := func() { searches, assigned = 0, nil }
+	assign := func(input string) error {
+		user, def, err := resolveAssignee(client, "TEST", "TEST-1", input)
+		if err != nil {
+			return err
+		}
+		return assignIssue(client, "TEST-1", user, def)
+	}
 
 	t.Run("account id is assigned without a search", func(t *testing.T) {
 		reset()
 
-		require.NoError(t, assignIssue(client, "TEST", "TEST-1", "accountid:5b10ac8d82e05b22cc7d4ef5"))
+		require.NoError(t, assign("accountid:5b10ac8d82e05b22cc7d4ef5"))
 		assert.Zero(t, searches)
 		assert.JSONEq(t, `{"accountId": "5b10ac8d82e05b22cc7d4ef5"}`, assigned[0])
 	})
@@ -53,14 +60,14 @@ func TestAssignIssue(t *testing.T) {
 	t.Run("unique name is assigned", func(t *testing.T) {
 		reset()
 
-		require.NoError(t, assignIssue(client, "TEST", "TEST-1", "Joe Roe"))
+		require.NoError(t, assign("Joe Roe"))
 		assert.JSONEq(t, `{"accountId": "5b10a2844c20165700ede22h"}`, assigned[0])
 	})
 
 	t.Run("ambiguous name assigns nobody", func(t *testing.T) {
 		reset()
 
-		err := assignIssue(client, "TEST", "TEST-1", "Jane Doe")
+		err := assign("Jane Doe")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "accountid:5b10ac8d82e05b22cc7d4ef5")
 		assert.Contains(t, err.Error(), "accountid:5b10a2844c20165700ede21g")
@@ -70,8 +77,8 @@ func TestAssignIssue(t *testing.T) {
 	t.Run("sentinels are not looked up", func(t *testing.T) {
 		reset()
 
-		require.NoError(t, assignIssue(client, "TEST", "TEST-1", "x"))
-		require.NoError(t, assignIssue(client, "TEST", "TEST-1", "default"))
+		require.NoError(t, assign("x"))
+		require.NoError(t, assign("default"))
 		assert.Zero(t, searches)
 		assert.JSONEq(t, `{"accountId": null}`, assigned[0])
 		assert.JSONEq(t, `{"accountId": "-1"}`, assigned[1])

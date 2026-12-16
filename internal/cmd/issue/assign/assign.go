@@ -201,7 +201,11 @@ func (ac *assignCmd) findAssignee(nonInteractive bool) (*jira.User, string, erro
 
 	switch {
 	case ac.params.user == "":
-		return ac.pick(nil)
+		users, err := ac.availableUsers()
+		if err != nil {
+			return nil, "", err
+		}
+		return ac.pick(users, false)
 	case nonInteractive:
 		u, err := cmdcommon.FindUser(ac.client, ac.project, ac.params.key, ac.params.user, nil)
 		return u, "", err
@@ -215,7 +219,7 @@ func (ac *assignCmd) findAssignee(nonInteractive bool) (*jira.User, string, erro
 	pick := func(_ string, candidates []*jira.User) (*jira.User, error) {
 		// The spinner would overwrite the prompt, and Stop is safe to repeat.
 		s.Stop()
-		u, a, err := ac.pick(candidates)
+		u, a, err := ac.pick(candidates, len(candidates) > 0)
 		action = a
 		return u, err
 	}
@@ -272,11 +276,19 @@ func buildOptions(users []*jira.User, local, last bool) []option {
 	return options
 }
 
+// availableUsers lists the users the picker offers before anything was searched for.
+func (ac *assignCmd) availableUsers() ([]*jira.User, error) {
+	s := cmdutil.Info("Fetching available users. Please wait...")
+	defer s.Stop()
+
+	return cmdcommon.AssignableUsers(ac.client, ac.project, ac.params.key)("")
+}
+
 // pick lets the user choose among candidates, search for others, or choose Default or No-one,
-// which it returns as jira.AssigneeDefault or jira.AssigneeNone.
-func (ac *assignCmd) pick(candidates []*jira.User) (*jira.User, string, error) {
+// which it returns as jira.AssigneeDefault or jira.AssigneeNone. last puts the actions below the
+// candidates instead of above them.
+func (ac *assignCmd) pick(candidates []*jira.User, last bool) (*jira.User, string, error) {
 	users := candidates
-	last := len(users) > 0
 	search := cmdcommon.AssignableUsers(ac.client, ac.project, ac.params.key)
 
 	for {

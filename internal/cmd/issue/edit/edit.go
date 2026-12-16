@@ -171,6 +171,11 @@ func edit(cmd *cobra.Command, args []string) {
 	params.appendBody = cmdcommon.ResolveMentions(client, params.issueKey, project, params.appendBody, params.noInput)
 	params.prependBody = cmdcommon.ResolveMentions(client, params.issueKey, project, params.prependBody, params.noInput)
 
+	assignee, assigneeDef, err := resolveAssignee(client, project, params.issueKey, params.assignee)
+	if err != nil {
+		cmdutil.Failed("Nothing was updated: %s", err)
+	}
+
 	writes, err := v3Writes(client, params, local)
 	if err != nil {
 		cmdutil.Failed("Nothing was updated: %s", err)
@@ -211,7 +216,7 @@ func edit(cmd *cobra.Command, args []string) {
 
 	cmdutil.Success("Issue updated\n%s", cmdutil.GenerateServerBrowseURL(server, params.issueKey))
 
-	handleUserAssign(project, params.issueKey, params.assignee, client)
+	handleUserAssign(client, params.issueKey, assignee, assigneeDef)
 
 	if web, _ := cmd.Flags().GetBool("web"); web {
 		err := cmdutil.Navigate(server, params.issueKey)
@@ -409,29 +414,39 @@ func applyOriginalEstimateAnswer(params *editParams, issue *jira.Issue, answer s
 	}
 }
 
-func handleUserAssign(project, key, assignee string, client *jira.Client) {
-	if err := assignIssue(client, project, key, assignee); err != nil {
-		cmdutil.Failed("Error: %s", err.Error())
+// resolveAssignee returns the user to assign, or jira.AssigneeNone or jira.AssigneeDefault in
+// def. It runs before anything is saved, so an ambiguous name fails the whole edit rather
+// than leaving the other changes saved and the assignee not.
+func resolveAssignee(client *jira.Client, project, key, assignee string) (*jira.User, string, error) {
+	switch {
+	case assignee == "":
+		return nil, "", nil
+	case strings.EqualFold(assignee, cmdcommon.AssigneeUnassign):
+		return nil, jira.AssigneeNone, nil
+	case strings.EqualFold(assignee, jira.AssigneeDefault):
+		return nil, jira.AssigneeDefault, nil
+	}
+	user, err := cmdcommon.FindUser(client, project, key, assignee, nil)
+	if err != nil {
+		return nil, "", fmt.Errorf("unable to find assignee: %w", err)
+	}
+	return user, "", nil
+}
+
+func handleUserAssign(client *jira.Client, key string, user *jira.User, def string) {
+	if err := assignIssue(client, key, user, def); err != nil {
+		cmdutil.Failed("Other changes were saved, but %s", err)
 	}
 }
 
-func assignIssue(client *jira.Client, project, key, assignee string) error {
-	if assignee == "" {
+func assignIssue(client *jira.Client, key string, user *jira.User, def string) error {
+	if user == nil && def == "" {
 		return nil
 	}
-	if strings.EqualFold(assignee, cmdcommon.AssigneeUnassign) {
-		if err := api.ProxyAssignIssue(client, key, nil, jira.AssigneeNone); err != nil {
-			return fmt.Errorf("unable to unassign user: %w", err)
-		}
-		return nil
+	if err := api.ProxyAssignIssue(client, key, user, def); err != nil {
+		return fmt.Errorf("unable to set assignee: %w", err)
 	}
-	if strings.EqualFold(assignee, jira.AssigneeDefault) {
-		if err := api.ProxyAssignIssue(client, key, nil, jira.AssigneeDefault); err != nil {
-			return fmt.Errorf("unable to set default assignee: %w", err)
-		}
-		return nil
-	}
-	return cmdcommon.AssignUser(client, project, key, assignee)
+	return nil
 }
 
 type editCmd struct {

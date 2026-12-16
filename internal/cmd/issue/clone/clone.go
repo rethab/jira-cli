@@ -73,6 +73,16 @@ func clone(cmd *cobra.Command, args []string) {
 
 	cp := cc.getActualCreateParams(project, issue)
 
+	// Resolved before cloning, so that an ambiguous name doesn't leave a clone behind that a
+	// second run would duplicate.
+	var assignee *jira.User
+	if cp.assignee != "" {
+		assignee, err = cmdcommon.FindUser(client, project, "", cp.assignee, nil)
+		if err != nil {
+			cmdutil.Failed("Nothing was cloned, unable to find assignee: %s", err)
+		}
+	}
+
 	clonedIssueKey, err := func() (string, error) {
 		s := cmdutil.Info(fmt.Sprintf("Cloning %s...", key))
 		defer s.Stop()
@@ -117,9 +127,9 @@ func clone(cmd *cobra.Command, args []string) {
 		go func() {
 			defer wg.Done()
 
-			if err := cmdcommon.AssignUser(client, project, clonedIssueKey, cp.assignee); err != nil {
+			if err := api.ProxyAssignIssue(client, clonedIssueKey, assignee, ""); err != nil {
 				fmt.Println()
-				cmdutil.Failed("Error: %s", err.Error())
+				cmdutil.Failed("Unable to set assignee: %s", err.Error())
 			}
 		}()
 	}
