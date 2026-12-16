@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"regexp"
+	"runtime"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/atotto/clipboard"
 	"github.com/fatih/color"
+	"github.com/mattn/go-isatty"
 	"github.com/mgutz/ansi"
 	"github.com/rivo/tview"
 
@@ -110,7 +112,14 @@ func mdStyle() string {
 	if tui.IsNotTTY() {
 		return styles.NoTTYStyle
 	}
-	if lipgloss.HasDarkBackground(os.Stdin, os.Stdout) {
+	// On Unix lipgloss gives up unless both files are terminals, so a
+	// redirected stdin would force the dark theme; the stdout tty answers the
+	// query just as well. Windows opens CONIN$ itself when stdin is redirected.
+	in := os.Stdin
+	if runtime.GOOS != "windows" && !isatty.IsTerminal(in.Fd()) {
+		in = os.Stdout
+	}
+	if lipgloss.HasDarkBackground(in, os.Stdout) {
 		return styles.DarkStyle
 	}
 	return styles.LightStyle

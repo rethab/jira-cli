@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"charm.land/glamour/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/fatih/color"
 
 	"github.com/rethab/jira-cli/internal/cmdutil"
@@ -81,7 +82,9 @@ func (i Issue) Render() error {
 	if err != nil {
 		return err
 	}
-	return tui.PagerOut(out)
+	// Glamour emits true color regardless of the terminal; downsample to what
+	// it supports and honor NO_COLOR.
+	return tui.PagerOut(lipgloss.Sprint(out))
 }
 
 // issuePreviewRenderFn builds a renderFn for tui.WithViewModeFunc that renders the issue
@@ -100,7 +103,12 @@ func issuePreviewRenderFn(server string, opts IssueOption, renderer *glamour.Ter
 				Data:    data,
 				Options: opts,
 			}
-			return iss.RenderedOut(renderer)
+			out, err := iss.RenderedOut(renderer)
+			if err != nil {
+				return "", err
+			}
+			// The TUI pages this too, so it gets the same downsampling as Render.
+			return lipgloss.Sprint(out), nil
 		default:
 			return "", fmt.Errorf("%w of type %T", errUnexpectedPreviewData, i)
 		}
