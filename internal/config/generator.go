@@ -888,8 +888,7 @@ func (c *JiraCLIConfigGenerator) getBoardSuggestions(project string) error {
 
 		reason := err.Error()
 
-		var errUnexpectedResponse *jira.ErrUnexpectedResponse
-		if errors.As(err, &errUnexpectedResponse) {
+		if errUnexpectedResponse, ok := errors.AsType[*jira.ErrUnexpectedResponse](err); ok {
 			reason = fmt.Sprintf("received unexpected response '%s'", errUnexpectedResponse.Status)
 		}
 		cmdutil.Warn("Unable to fetch boards for project '%s': %s. Falling back to board 'None'.", project, reason)

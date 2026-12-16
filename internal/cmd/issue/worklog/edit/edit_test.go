@@ -8,8 +8,6 @@ import (
 	"github.com/rethab/jira-cli/pkg/jira"
 )
 
-func ptr(s string) *string { return &s }
-
 func TestNothingToUpdate(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -19,8 +17,8 @@ func TestNothingToUpdate(t *testing.T) {
 		{name: "no changes", params: editParams{}, expected: true},
 		{name: "time spent", params: editParams{timeSpent: "1h"}},
 		{name: "started", params: editParams{started: "2022-01-01T09:30:00.000+0000"}},
-		{name: "comment", params: editParams{comment: ptr("new")}},
-		{name: "empty comment clears it", params: editParams{comment: ptr("")}},
+		{name: "comment", params: editParams{comment: new("new")}},
+		{name: "empty comment clears it", params: editParams{comment: new("")}},
 		{name: "new estimate", params: editParams{newEstimate: "0h"}},
 	}
 
@@ -52,7 +50,7 @@ func TestMerge(t *testing.T) {
 	})
 
 	t.Run("comment is converted to wiki markup", func(t *testing.T) {
-		p := editParams{comment: ptr("new **comment**")}
+		p := editParams{comment: new("new **comment**")}
 
 		got := p.merge(existing)
 		assert.Equal(t, "new *comment*", got.Comment)
@@ -60,7 +58,7 @@ func TestMerge(t *testing.T) {
 	})
 
 	t.Run("empty comment clears it", func(t *testing.T) {
-		p := editParams{comment: ptr("")}
+		p := editParams{comment: new("")}
 
 		assert.Empty(t, p.merge(existing).Comment)
 	})
@@ -70,7 +68,7 @@ func TestMerge(t *testing.T) {
 		withSeconds.TimeSpent = "1h 30m"
 		withSeconds.TimeSpentSeconds = 5430
 
-		got := (&editParams{comment: ptr("new")}).merge(&withSeconds)
+		got := (&editParams{comment: new("new")}).merge(&withSeconds)
 		assert.Equal(t, int64(5430), got.TimeSpentSeconds)
 		assert.Empty(t, got.TimeSpent)
 

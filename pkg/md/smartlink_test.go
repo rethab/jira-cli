@@ -165,6 +165,12 @@ func TestToJiraMDSmartLinks(t *testing.T) {
 			expected: "* see " + smart,
 		},
 		{
+			name:     "intraword underscores in the same paragraph",
+			input:    "see https://example.atlassian.net/browse/TEST-1 and a__b__c",
+			server:   server,
+			expected: "see [https://example.atlassian.net/browse/TEST-1|https://example.atlassian.net/browse/TEST-1|smart-link] and a\\_\\_b\\_\\_c",
+		},
+		{
 			name:   "several in one paragraph",
 			input:  "https://example.atlassian.net/browse/ABC-1 and https://example.atlassian.net/browse/ABC-2",
 			server: server,

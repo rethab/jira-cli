@@ -14,7 +14,7 @@ func TestJiraMarkdownInlineCardIsABareURL(t *testing.T) {
 			{
 				NodeType: NodeParagraph,
 				Content: []*Node{
-					{NodeType: ChildNodeText, NodeValue: NodeValue{Text: "See"}},
+					{NodeType: ChildNodeText, Text: "See"},
 					{NodeType: InlineNodeCard, Attributes: map[string]any{"url": "https://example.atlassian.net/browse/ABC-1"}},
 				},
 			},
@@ -35,9 +35,9 @@ func mentionDoc(attrs map[string]any) *ADF {
 			{
 				NodeType: NodeParagraph,
 				Content: []*Node{
-					{NodeType: ChildNodeText, NodeValue: NodeValue{Text: "Thanks"}},
+					{NodeType: ChildNodeText, Text: "Thanks"},
 					{NodeType: InlineNodeMention, Attributes: attrs},
-					{NodeType: ChildNodeText, NodeValue: NodeValue{Text: "for looking"}},
+					{NodeType: ChildNodeText, Text: "for looking"},
 				},
 			},
 		},

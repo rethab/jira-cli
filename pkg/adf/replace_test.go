@@ -9,7 +9,7 @@ import (
 )
 
 func textOf(text string, marks ...MarkNode) *Node {
-	return &Node{NodeType: ChildNodeText, NodeValue: NodeValue{Text: text, Marks: marks}}
+	return &Node{NodeType: ChildNodeText, Text: text, Marks: marks}
 }
 
 func parentOf(t NodeType, children ...*Node) *Node {

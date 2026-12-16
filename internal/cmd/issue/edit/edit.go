@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"strings"
 
 	"github.com/AlecAivazis/survey/v2"
@@ -114,9 +115,7 @@ func edit(cmd *cobra.Command, args []string) {
 	}
 
 	lookup := customADFKeys(params.customADF)
-	for key, value := range params.customFields {
-		lookup[key] = value
-	}
+	maps.Copy(lookup, params.customFields)
 	customFields, err := cmdcommon.ResolveCustomFields(client, lookup)
 	cmdutil.ExitIfError(err)
 

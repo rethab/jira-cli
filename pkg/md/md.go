@@ -58,19 +58,16 @@ func ToJiraMD(md string, opts ...Option) string {
 
 	// blackfriday-confluence's escaper backslash-escapes `[`, `~` and `]`,
 	// which mangles a Jira mention like "[~displayname]" into
-	// "\[\~displayname\]" and stops it from pinging the user. Swap mentions
-	// out for placeholders that survive the render untouched, then restore
-	// them afterwards. Smart links are restored the same way, because the
-	// renderer would escape the "-" in the issue key inside the link text.
-	nonce := placeholderNonce()
-	var restore []string
-	protected := mentionPattern.ReplaceAllStringFunc(md, func(mention string) string {
-		restore = append(restore, mention)
-		return placeholder(nonce, len(restore)-1)
-	})
+	// "\[\~displayname\]" and stops it from pinging the user. parse swaps
+	// mentions out for placeholders that survive the render untouched, and
+	// they are restored afterwards. Smart links are restored the same way,
+	// because the renderer would escape the "-" in the issue key inside the
+	// link text.
+	ast, nonce, restore := parse(md)
+
+	underlines := underlineSpans(ast)
 
 	renderer := &cf.Renderer{Flags: cf.IgnoreMacroEscaping}
-	r := bf.New(bf.WithRenderer(renderer), bf.WithExtensions(bf.CommonExtensions))
 
 	// The renderer only ends a block with a newline if it has recorded
 	// earlier output, but it writes text without recording it. After nothing
@@ -80,8 +77,17 @@ func ToJiraMD(md string, opts ...Option) string {
 	outputMarker := bf.NewNode(bf.Emph)
 
 	var buf bytes.Buffer
-	ast := r.Parse([]byte(protected))
-	splitTrailingPunctuation(ast, []byte(protected))
+
+	// Verbatim text is rendered as a placeholder because the renderer would
+	// escape it, and the marker keeps the block separation intact.
+	emitVerbatim := func(s string) {
+		restore = append(restore, s)
+		text := bf.NewNode(bf.Text)
+		text.Literal = []byte(placeholder(nonce, len(restore)-1))
+		renderer.RenderNode(&buf, text, true)
+		renderer.RenderNode(io.Discard, outputMarker, true)
+	}
+
 	ast.Walk(func(node *bf.Node, entering bool) bf.WalkStatus {
 		// Jira wiki image syntax (!url!) has no place for alt text, so the
 		// image node's children (the alt text) must be skipped, otherwise
@@ -102,13 +108,13 @@ func ToJiraMD(md string, opts ...Option) string {
 		if node.Type == bf.Link && o.issueURL != nil && isBareLink(node) && o.issueURL.Match(node.Destination) {
 			if entering {
 				url := string(node.Destination)
-				restore = append(restore, "["+url+"|"+url+"|smart-link]")
-				text := bf.NewNode(bf.Text)
-				text.Literal = []byte(placeholder(nonce, len(restore)-1))
-				renderer.RenderNode(&buf, text, true)
-				renderer.RenderNode(io.Discard, outputMarker, true)
+				emitVerbatim("[" + url + "|" + url + "|smart-link]")
 			}
 			return bf.SkipChildren
+		}
+		if _, ok := underlines[node]; ok && node.Type == bf.HTMLSpan {
+			emitVerbatim("+")
+			return bf.GoToNext
 		}
 		status := renderer.RenderNode(&buf, node, entering)
 		if node.Type == bf.Text && len(node.Literal) > 0 {
@@ -125,6 +131,29 @@ func ToJiraMD(md string, opts ...Option) string {
 	// The renderer ends every block with blank lines, which Jira would store
 	// verbatim at the end of each description, comment and worklog.
 	return strings.TrimRight(out, "\n")
+}
+
+// parse parses markdown with each Jira mention swapped for
+// placeholder(nonce, i), where mentions[i] is the original mention.
+//
+// blackfriday ignores NoIntraEmphasis for "__" and "___", so underscores
+// inside a word are swapped out too, and put back in the tree after parsing.
+// That happens before mentions are swapped, so that neighbours are judged on
+// what the user wrote rather than on a placeholder.
+func parse(markdown string) (ast *bf.Node, nonce string, mentions []string) {
+	token := placeholderNonce()
+	markdown = protectIntrawordUnderscores(markdown, token)
+
+	nonce = placeholderNonce()
+	protected := mentionPattern.ReplaceAllStringFunc(markdown, func(mention string) string {
+		mentions = append(mentions, strings.ReplaceAll(mention, token, "_"))
+		return placeholder(nonce, len(mentions)-1)
+	})
+
+	ast = bf.New(bf.WithExtensions(bf.CommonExtensions)).Parse([]byte(protected))
+	splitTrailingPunctuation(ast, []byte(protected))
+	restoreUnderscores(ast, token)
+	return ast, nonce, mentions
 }
 
 // placeholderNonce returns a random token used to make mention placeholders

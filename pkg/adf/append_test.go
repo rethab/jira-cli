@@ -16,7 +16,7 @@ func listOf(t NodeType, attrs any, items ...string) *Node {
 }
 
 func paragraphOf(text string) *Node {
-	return &Node{NodeType: NodeParagraph, Content: []*Node{{NodeType: ChildNodeText, NodeValue: NodeValue{Text: text}}}}
+	return &Node{NodeType: NodeParagraph, Content: []*Node{{NodeType: ChildNodeText, Text: text}}}
 }
 
 func docOf(nodes ...*Node) *ADF {
@@ -111,7 +111,7 @@ func TestPrepend(t *testing.T) {
 	heading := &Node{
 		NodeType:   NodeHeading,
 		Attributes: map[string]any{"level": float64(2)},
-		Content:    []*Node{{NodeType: ChildNodeText, NodeValue: NodeValue{Text: "Status"}}},
+		Content:    []*Node{{NodeType: ChildNodeText, Text: "Status"}},
 	}
 
 	tests := []struct {

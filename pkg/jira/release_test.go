@@ -16,7 +16,8 @@ func TestReleases(t *testing.T) {
 	var unexpectedStatusCode bool
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		assert.Equal(t, "/rest/api/3/project/1000/versions", r.URL.Path)
+		assert.Equal(t, http.MethodGet, r.Method)
+		assert.Equal(t, "/rest/api/2/project/1000/versions", r.URL.Path)
 
 		if unexpectedStatusCode {
 			w.WriteHeader(400)

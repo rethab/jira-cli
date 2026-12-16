@@ -1,6 +1,7 @@
 package jira
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -12,11 +13,19 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-type createTestServer struct{ code int }
+type createTestServer struct {
+	code int
+	// path is the expected request path, /rest/api/2/issue when empty.
+	path string
+}
 
 func (c *createTestServer) serve(t *testing.T, expectedBody string) *httptest.Server {
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		assert.Equal(t, "/rest/api/2/issue", r.URL.Path)
+		path := c.path
+		if path == "" {
+			path = "/rest/api/2/issue"
+		}
+		assert.Equal(t, path, r.URL.Path)
 		assert.Equal(t, "POST", r.Method)
 		assert.Equal(t, "application/json", r.Header.Get("Accept"))
 		assert.Equal(t, "application/json", r.Header.Get("Content-Type"))
@@ -246,6 +255,110 @@ func TestCreateEpicNextGen(t *testing.T) {
 	assertUnexpectedResponse(t, err)
 }
 
+func TestCreateParentWithoutEpicLink(t *testing.T) {
+	expectedBody := `{"update":{},"fields":{"project":{"key":"TEST"},"issuetype":{"name":"Story"},` +
+		`"parent":{"key":"TEST-123"},"summary":"Test story","description":"Test description"}}`
+
+	tests := []struct {
+		name             string
+		installationType string
+	}{
+		{name: "unset installation", installationType: ""},
+		{name: "cloud", installationType: InstallationTypeCloud},
+		{name: "local", installationType: InstallationTypeLocal},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			testServer := createTestServer{code: 201}
+			server := testServer.serve(t, expectedBody)
+			defer server.Close()
+
+			client := NewClient(Config{Server: server.URL}, WithTimeout(3*time.Second))
+			requestData := CreateRequest{
+				Project:        "TEST",
+				IssueType:      "Story",
+				Summary:        "Test story",
+				Body:           "Test description",
+				ParentIssueKey: "TEST-123",
+			}
+			requestData.ForProjectType(ProjectTypeClassic)
+			requestData.ForInstallationType(tc.installationType)
+
+			actual, err := client.CreateV2(&requestData)
+			assert.NoError(t, err)
+			assert.Equal(t, &CreateResponse{ID: "10057", Key: "TEST-3"}, actual)
+		})
+	}
+}
+
+func TestCreateParentWithEpicLink(t *testing.T) {
+	expectedBody := `{"update":{},"fields":{"project":{"key":"TEST"},"issuetype":{"name":"Story"},` +
+		`"customfield_10001":"TEST-123","summary":"Test story","description":"Test description"}}`
+	testServer := createTestServer{code: 201}
+	server := testServer.serve(t, expectedBody)
+	defer server.Close()
+
+	client := NewClient(Config{Server: server.URL}, WithTimeout(3*time.Second))
+	requestData := CreateRequest{
+		Project:        "TEST",
+		IssueType:      "Story",
+		Summary:        "Test story",
+		Body:           "Test description",
+		ParentIssueKey: "TEST-123",
+		EpicField:      "customfield_10001",
+	}
+	requestData.ForProjectType(ProjectTypeClassic)
+
+	actual, err := client.CreateV2(&requestData)
+	assert.NoError(t, err)
+	assert.Equal(t, &CreateResponse{ID: "10057", Key: "TEST-3"}, actual)
+}
+
+func TestCreateParentCustomSubtaskTypeWithoutHandle(t *testing.T) {
+	expectedBody := `{"update":{},"fields":{"project":{"key":"TEST"},"issuetype":{"name":"Subtask"},` +
+		`"parent":{"key":"TEST-123"},"summary":"Test sub-task","description":"Test description"}}`
+	testServer := createTestServer{code: 201}
+	server := testServer.serve(t, expectedBody)
+	defer server.Close()
+
+	client := NewClient(Config{Server: server.URL}, WithTimeout(3*time.Second))
+	requestData := CreateRequest{
+		Project:        "TEST",
+		IssueType:      "Subtask",
+		Summary:        "Test sub-task",
+		Body:           "Test description",
+		ParentIssueKey: "TEST-123",
+	}
+	requestData.ForProjectType(ProjectTypeClassic)
+
+	actual, err := client.CreateV2(&requestData)
+	assert.NoError(t, err)
+	assert.Equal(t, &CreateResponse{ID: "10057", Key: "TEST-3"}, actual)
+}
+
+func TestCreateEpicNameWithoutEpicNameField(t *testing.T) {
+	expectedBody := `{"update":{},"fields":{"project":{"key":"TEST"},"issuetype":{"name":"Epic"},` +
+		`"summary":"Test epic","description":"Test description"}}`
+	testServer := createTestServer{code: 201}
+	server := testServer.serve(t, expectedBody)
+	defer server.Close()
+
+	client := NewClient(Config{Server: server.URL}, WithTimeout(3*time.Second))
+	requestData := CreateRequest{
+		Project:   "TEST",
+		IssueType: "Epic",
+		Name:      "CLI",
+		Summary:   "Test epic",
+		Body:      "Test description",
+	}
+	requestData.ForProjectType(ProjectTypeClassic)
+
+	actual, err := client.CreateV2(&requestData)
+	assert.NoError(t, err)
+	assert.Equal(t, &CreateResponse{ID: "10057", Key: "TEST-3"}, actual)
+}
+
 func TestCreateOptionCustomField(t *testing.T) {
 	reason := IssueTypeField{Name: "Reason", Key: "customfield_12345"}
 	reason.Schema.DataType = customFieldFormatOption
@@ -386,4 +499,94 @@ func TestCustomFieldMatches(t *testing.T) {
 	assert.False(t, CustomFieldMatches("customfield_14695", field))
 	assert.False(t, CustomFieldMatches("platform", field))
 	assert.False(t, CustomFieldMatches("", IssueTypeField{}), "empty key must not match a field with no name")
+}
+
+func TestCreateWikiMarkupBodyIsNotConverted(t *testing.T) {
+	wiki := "h2. Steps\n# first\n# second\n*bold* {code}a[0] - 1{code}"
+	encoded, err := json.Marshal(wiki)
+	assert.NoError(t, err)
+
+	expectedBody := `{"update":{},"fields":{"project":{"key":"TEST"},"issuetype":{"name":"Task"},` +
+		`"summary":"Test","description":` + string(encoded) + `}}`
+	testServer := createTestServer{code: 201}
+	server := testServer.serve(t, expectedBody)
+	defer server.Close()
+
+	client := NewClient(Config{Server: server.URL}, WithTimeout(3*time.Second))
+
+	actual, err := client.CreateV2(&CreateRequest{
+		Project:   "TEST",
+		IssueType: "Task",
+		Summary:   "Test",
+		Body:      WikiMarkup(wiki),
+	})
+	assert.NoError(t, err)
+	assert.Equal(t, &CreateResponse{ID: "10057", Key: "TEST-3"}, actual)
+}
+
+func TestCreateMarkdownBodyStillConverted(t *testing.T) {
+	expectedBody := `{"update":{},"fields":{"project":{"key":"TEST"},"issuetype":{"name":"Task"},` +
+		`"summary":"Test","description":"h1. Title"}}`
+	testServer := createTestServer{code: 201}
+	server := testServer.serve(t, expectedBody)
+	defer server.Close()
+
+	client := NewClient(Config{Server: server.URL}, WithTimeout(3*time.Second))
+
+	_, err := client.CreateV2(&CreateRequest{
+		Project:   "TEST",
+		IssueType: "Task",
+		Summary:   "Test",
+		Body:      "# Title",
+	})
+	assert.NoError(t, err)
+}
+
+func TestCreateADFBodyRaw(t *testing.T) {
+	doc, err := os.ReadFile("./testdata/create-adf-description.json")
+	assert.NoError(t, err)
+
+	expectedBody := `{"update":{},"fields":{"project":{"key":"TEST"},"issuetype":{"name":"Task"},` +
+		`"summary":"Test","description":` + string(doc) + `}}`
+
+	testServer := createTestServer{code: 201, path: "/rest/api/3/issue"}
+	server := testServer.serve(t, expectedBody)
+	defer server.Close()
+
+	client := NewClient(Config{Server: server.URL}, WithTimeout(3*time.Second))
+
+	requestData := CreateRequest{
+		Project:   "TEST",
+		IssueType: "Task",
+		Summary:   "Test",
+		Body:      json.RawMessage(doc),
+	}
+	actual, err := client.Create(&requestData)
+	assert.NoError(t, err)
+	assert.Equal(t, &CreateResponse{ID: "10057", Key: "TEST-3"}, actual)
+
+	testServer.statusCode(400)
+
+	_, err = client.Create(&requestData)
+	assertUnexpectedResponse(t, err)
+}
+
+func TestCreateADFBodyKeepsNumbers(t *testing.T) {
+	doc := `{"type":"doc","version":1,"content":[{"type":"extension","attrs":{"parameters":{"id":12345678901234567891}}}]}`
+
+	var raw string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		raw = string(b)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(201)
+		_, _ = w.Write([]byte(`{"id":"1","key":"TEST-1"}`))
+	}))
+	defer server.Close()
+
+	client := NewClient(Config{Server: server.URL}, WithTimeout(3*time.Second))
+
+	_, err := client.Create(&CreateRequest{Project: "TEST", IssueType: "Task", Summary: "Test", Body: json.RawMessage(doc)})
+	assert.NoError(t, err)
+	assert.Contains(t, raw, "12345678901234567891")
 }

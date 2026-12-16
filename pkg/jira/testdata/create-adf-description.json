@@ -1,0 +1,21 @@
+{
+  "type": "doc",
+  "version": 1,
+  "content": [
+    {
+      "type": "heading",
+      "attrs": {"level": 2},
+      "content": [{"type": "text", "text": "Steps"}]
+    },
+    {
+      "type": "paragraph",
+      "content": [
+        {"type": "text", "text": "Raw <b> & </b> markup, review is "},
+        {
+          "type": "status",
+          "attrs": {"text": "IN REVIEW", "color": "blue", "localId": "00000000-0000-0000-0000-000000000001"}
+        }
+      ]
+    }
+  ]
+}
