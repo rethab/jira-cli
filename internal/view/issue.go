@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/charmbracelet/glamour"
+	"charm.land/glamour/v2"
 	"github.com/fatih/color"
 
 	"github.com/rethab/jira-cli/internal/cmdutil"

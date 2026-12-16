@@ -11,9 +11,10 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"charm.land/glamour/v2"
+	"charm.land/glamour/v2/styles"
+	"charm.land/lipgloss/v2"
 	"github.com/atotto/clipboard"
-	"github.com/charmbracelet/glamour"
-	"github.com/charmbracelet/glamour/styles"
 	"github.com/fatih/color"
 	"github.com/mgutz/ansi"
 	"github.com/rivo/tview"
@@ -94,9 +95,25 @@ func ValidSprintColumns() []string {
 // MDRenderer constructs markdown renderer.
 func MDRenderer() (*glamour.TermRenderer, error) {
 	return glamour.NewTermRenderer(
-		glamour.WithEnvironmentConfig(),
+		glamour.WithStylePath(mdStyle()),
 		glamour.WithWordWrap(wordWrap),
 	)
+}
+
+// mdStyle keeps glamour v1's "auto" style, which v2 dropped in favor of a
+// fixed "dark": without it, piped output would carry color codes and light
+// terminals would get the dark theme.
+func mdStyle() string {
+	if s := os.Getenv("GLAMOUR_STYLE"); s != "" && s != "auto" {
+		return s
+	}
+	if tui.IsNotTTY() {
+		return styles.NoTTYStyle
+	}
+	if lipgloss.HasDarkBackground(os.Stdin, os.Stdout) {
+		return styles.DarkStyle
+	}
+	return styles.LightStyle
 }
 
 // plainMDRenderer constructs a markdown renderer for plain output.
