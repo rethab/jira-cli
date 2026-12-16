@@ -5,37 +5,38 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/spf13/pflag"
+
 	"github.com/rethab/jira-cli/pkg/jira"
 )
 
-// visibilityFlags carries whether each flag was passed, because an empty value must
-// fail instead of falling back to a public comment, e.g. for an unset shell variable.
-type visibilityFlags struct {
-	role, group       string
-	roleSet, groupSet bool
-}
-
-func (f visibilityFlags) visibility() (*jira.CommentVisibility, error) {
-	if f.roleSet && f.groupSet {
-		return nil, errors.New("--visibility-role and --visibility-group can't be combined")
-	}
+// commentVisibility fails on a flag that is passed with an empty value instead of
+// falling back to a public comment, e.g. for an unset shell variable.
+func commentVisibility(flags *pflag.FlagSet) (*jira.CommentVisibility, error) {
+	roleSet, groupSet := flags.Changed("visibility-role"), flags.Changed("visibility-group")
 
 	switch {
-	case f.roleSet:
-		role := strings.TrimSpace(f.role)
-		if role == "" {
-			return nil, errors.New("--visibility-role needs a project role name")
-		}
-		return &jira.CommentVisibility{Type: "role", Value: role}, nil
-	case f.groupSet:
-		group := strings.TrimSpace(f.group)
-		if group == "" {
-			return nil, errors.New("--visibility-group needs a group name")
-		}
-		return &jira.CommentVisibility{Type: "group", Value: group}, nil
+	case roleSet && groupSet:
+		return nil, errors.New("--visibility-role and --visibility-group can't be combined")
+	case roleSet:
+		return restriction(flags, "visibility-role", "role", "a project role name")
+	case groupSet:
+		return restriction(flags, "visibility-group", "group", "a group name")
 	}
 
 	return nil, nil
+}
+
+func restriction(flags *pflag.FlagSet, flag, typ, what string) (*jira.CommentVisibility, error) {
+	value, err := flags.GetString(flag)
+	if err != nil {
+		return nil, err
+	}
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return nil, fmt.Errorf("--%s needs %s", flag, what)
+	}
+	return &jira.CommentVisibility{Type: typ, Value: value}, nil
 }
 
 // replyVisibility returns the visibility of a reply to the comment with the given id and

@@ -8,54 +8,59 @@ import (
 	"github.com/rethab/jira-cli/pkg/jira"
 )
 
-func TestVisibilityFlags(t *testing.T) {
+func TestCommentVisibility(t *testing.T) {
 	tests := []struct {
 		name    string
-		in      visibilityFlags
+		flags   map[string]string
 		want    *jira.CommentVisibility
 		wantErr string
 	}{
 		{name: "nothing set"},
 		{
-			name: "role",
-			in:   visibilityFlags{role: "Developers", roleSet: true},
-			want: &jira.CommentVisibility{Type: "role", Value: "Developers"},
+			name:  "role",
+			flags: map[string]string{"visibility-role": "Developers"},
+			want:  &jira.CommentVisibility{Type: "role", Value: "Developers"},
 		},
 		{
-			name: "group",
-			in:   visibilityFlags{group: "jira-administrators", groupSet: true},
-			want: &jira.CommentVisibility{Type: "group", Value: "jira-administrators"},
+			name:  "group",
+			flags: map[string]string{"visibility-group": "jira-administrators"},
+			want:  &jira.CommentVisibility{Type: "group", Value: "jira-administrators"},
 		},
 		{
-			name: "value is trimmed",
-			in:   visibilityFlags{role: "  Developers ", roleSet: true},
-			want: &jira.CommentVisibility{Type: "role", Value: "Developers"},
+			name:  "value is trimmed",
+			flags: map[string]string{"visibility-role": "  Developers "},
+			want:  &jira.CommentVisibility{Type: "role", Value: "Developers"},
 		},
 		{
 			name:    "role set but empty",
-			in:      visibilityFlags{roleSet: true},
+			flags:   map[string]string{"visibility-role": ""},
 			wantErr: "--visibility-role needs a project role name",
 		},
 		{
 			name:    "group set but blank",
-			in:      visibilityFlags{group: "   ", groupSet: true},
+			flags:   map[string]string{"visibility-group": "   "},
 			wantErr: "--visibility-group needs a group name",
 		},
 		{
 			name:    "both set",
-			in:      visibilityFlags{role: "Developers", roleSet: true, group: "jira-administrators", groupSet: true},
+			flags:   map[string]string{"visibility-role": "Developers", "visibility-group": "jira-administrators"},
 			wantErr: "--visibility-role and --visibility-group can't be combined",
 		},
 		{
 			name:    "both set, one empty",
-			in:      visibilityFlags{role: "Developers", roleSet: true, groupSet: true},
+			flags:   map[string]string{"visibility-role": "Developers", "visibility-group": ""},
 			wantErr: "--visibility-role and --visibility-group can't be combined",
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := tt.in.visibility()
+			flags := NewCmdCommentAdd().Flags()
+			for name, value := range tt.flags {
+				assert.NoError(t, flags.Set(name, value))
+			}
+
+			got, err := commentVisibility(flags)
 			if tt.wantErr != "" {
 				assert.EqualError(t, err, tt.wantErr)
 				assert.Nil(t, got)
@@ -104,11 +109,4 @@ func TestReplyVisibility(t *testing.T) {
 			assert.Equal(t, tt.wantWarnings, warning)
 		})
 	}
-}
-
-func TestVisibilityFlagsRegistered(t *testing.T) {
-	cmd := NewCmdCommentAdd()
-
-	assert.NotNil(t, cmd.Flags().Lookup("visibility-role"))
-	assert.NotNil(t, cmd.Flags().Lookup("visibility-group"))
 }

@@ -5,12 +5,12 @@ import (
 
 	"github.com/AlecAivazis/survey/v2"
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 	"github.com/spf13/viper"
 
 	"github.com/rethab/jira-cli/api"
 	"github.com/rethab/jira-cli/internal/cmdcommon"
 	"github.com/rethab/jira-cli/internal/cmdutil"
-	"github.com/rethab/jira-cli/internal/query"
 	"github.com/rethab/jira-cli/pkg/jira"
 	"github.com/rethab/jira-cli/pkg/surveyext"
 )
@@ -95,17 +95,6 @@ func NewCmdCommentAdd() *cobra.Command {
 
 func add(cmd *cobra.Command, args []string) {
 	params := parseArgsAndFlags(args, cmd.Flags())
-
-	// Checked before anything is asked or sent, so bad input posts nothing.
-	visibility, err := visibilityFlags{
-		role:     cmd.Flags().Lookup("visibility-role").Value.String(),
-		group:    cmd.Flags().Lookup("visibility-group").Value.String(),
-		roleSet:  cmd.Flags().Changed("visibility-role"),
-		groupSet: cmd.Flags().Changed("visibility-group"),
-	}.visibility()
-	cmdutil.ExitIfError(err)
-	params.visibility = visibility
-
 	client := api.DefaultClient(params.debug)
 	ac := addCmd{
 		client:    client,
@@ -185,7 +174,7 @@ type addParams struct {
 	visibility  *jira.CommentVisibility
 }
 
-func parseArgsAndFlags(args []string, flags query.FlagParser) *addParams {
+func parseArgsAndFlags(args []string, flags *pflag.FlagSet) *addParams {
 	var issueKey, body string
 
 	nargs := len(args)
@@ -210,14 +199,18 @@ func parseArgsAndFlags(args []string, flags query.FlagParser) *addParams {
 	replyTo, err := flags.GetString("reply-to")
 	cmdutil.ExitIfError(err)
 
+	visibility, err := commentVisibility(flags)
+	cmdutil.ExitIfError(err)
+
 	return &addParams{
-		replyTo:  replyTo,
-		issueKey: issueKey,
-		body:     body,
-		template: template,
-		noInput:  noInput,
-		internal: internal,
-		debug:    debug,
+		replyTo:    replyTo,
+		issueKey:   issueKey,
+		body:       body,
+		template:   template,
+		noInput:    noInput,
+		internal:   internal,
+		debug:      debug,
+		visibility: visibility,
 	}
 }
 
