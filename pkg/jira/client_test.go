@@ -3,10 +3,14 @@ package jira
 
 import (
 	"context"
+	"errors"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -374,4 +378,104 @@ func TestCFAccessRoundTripperSkipsOtherHosts(t *testing.T) {
 	assert.NoError(t, err)
 
 	_ = resp.Body.Close()
+}
+
+func isTimeout(err error) bool {
+	var netErr net.Error
+	return errors.As(err, &netErr) && netErr.Timeout()
+}
+
+func TestResponseHeaderTimeout(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		<-r.Context().Done()
+	}))
+	defer server.Close()
+
+	client := NewClient(
+		Config{Server: server.URL},
+		WithTimeout(3*time.Second),
+		WithResponseTimeout(200*time.Millisecond),
+	)
+
+	start := time.Now()
+	resp, err := client.Get(context.Background(), "/myself", nil)
+	elapsed := time.Since(start)
+	if resp != nil {
+		_ = resp.Body.Close()
+	}
+
+	require.Error(t, err)
+	assert.True(t, isTimeout(err), "expected a timeout error, got: %v", err)
+	assert.Less(t, elapsed, 3*time.Second)
+}
+
+func TestTLSHandshakeTimeout(t *testing.T) {
+	ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+
+	var (
+		mu    sync.Mutex
+		conns []net.Conn
+	)
+	go func() {
+		for {
+			conn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			mu.Lock()
+			conns = append(conns, conn)
+			mu.Unlock()
+		}
+	}()
+	t.Cleanup(func() {
+		_ = ln.Close()
+		mu.Lock()
+		defer mu.Unlock()
+		for _, c := range conns {
+			_ = c.Close()
+		}
+	})
+
+	client := NewClient(
+		Config{Server: "https://" + ln.Addr().String()},
+		WithTimeout(200*time.Millisecond),
+		WithInsecureTLS(true),
+	)
+
+	start := time.Now()
+	resp, err := client.Get(context.Background(), "/myself", nil)
+	elapsed := time.Since(start)
+	if resp != nil {
+		_ = resp.Body.Close()
+	}
+
+	require.Error(t, err)
+	assert.True(t, isTimeout(err), "expected a timeout error, got: %v", err)
+	assert.Less(t, elapsed, 3*time.Second)
+}
+
+func TestResponseTimeoutDoesNotLimitBody(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(200)
+		w.(http.Flusher).Flush()
+		time.Sleep(400 * time.Millisecond)
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	defer server.Close()
+
+	client := NewClient(
+		Config{Server: server.URL},
+		WithTimeout(3*time.Second),
+		WithResponseTimeout(100*time.Millisecond),
+	)
+
+	resp, err := client.Get(context.Background(), "/myself", nil)
+	require.NoError(t, err)
+	defer func() { _ = resp.Body.Close() }()
+
+	body, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"ok":true}`, string(body))
 }

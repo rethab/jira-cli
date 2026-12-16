@@ -11,7 +11,14 @@ import (
 	"github.com/rethab/jira-cli/pkg/netrc"
 )
 
-const clientTimeout = 15 * time.Second
+const (
+	// clientTimeout bounds connection setup: the TCP connect and the TLS handshake.
+	clientTimeout = 15 * time.Second
+	// responseTimeout bounds the wait for Jira to start answering once the
+	// request is sent. It is larger than clientTimeout because heavy searches
+	// and busy Data Center instances can take tens of seconds to respond.
+	responseTimeout = 60 * time.Second
+)
 
 var jiraClient *jira.Client
 
@@ -70,6 +77,7 @@ func Client(config jira.Config) *jira.Client {
 	jiraClient = jira.NewClient(
 		config,
 		jira.WithTimeout(clientTimeout),
+		jira.WithResponseTimeout(responseTimeout),
 		jira.WithInsecureTLS(*config.Insecure),
 	)
 
