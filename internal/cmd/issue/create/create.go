@@ -41,6 +41,15 @@ $ jira issue create --template /path/to/template.tmpl
 # Get description from standard input
 $ jira issue create --template -
 
+# Send the description as Jira wiki markup, without converting it from Markdown
+$ jira issue create -tTask -s"From template" --template /path/to/task.wiki --body-format wiki --no-input
+
+# Send the description as an Atlassian document (ADF JSON); Jira Cloud only
+$ jira issue create -tTask -s"From ADF" --adf-body ./description.json --no-input
+
+# Copy the description of another issue
+$ jira issue view ISSUE-1 --raw | jq '.fields.description' | jira issue create -tTask -s"Copy" --adf-body -
+
 # Create issue in the configured project with JSON output
 $ jira issue create --raw
 
@@ -51,7 +60,9 @@ $ echo "Description from stdin" | jira issue create -s"Summary" -tTask
 # The example below will add "Body from flag" as an issue description
 $ jira issue create -tTask -sSummary -b"Body from flag" --template /path/to/template.tpl`
 
-	flagRaw = "raw"
+	flagRaw        = "raw"
+	flagBodyFormat = "body-format"
+	flagADFBody    = "adf-body"
 )
 
 // NewCmdCreate is a create command.
@@ -72,6 +83,11 @@ func NewCmdCreate() *cobra.Command {
 // SetFlags sets flags supported by create command.
 func SetFlags(cmd *cobra.Command) {
 	cmdcommon.SetCreateFlags(cmd, "Issue")
+
+	cmd.Flags().String(flagBodyFormat, bodyFormatMarkdown, "Format of --body, --template and the editor text: "+
+		"markdown (converted to Jira markup) or wiki (sent as is)")
+	cmd.Flags().String(flagADFBody, "", "Path to a file with the description as an Atlassian document (ADF JSON), "+
+		"or - for standard input; sent to Jira as is (Jira Cloud only)")
 }
 
 func create(cmd *cobra.Command, _ []string) {
@@ -81,10 +97,29 @@ func create(cmd *cobra.Command, _ []string) {
 	installation := viper.GetString("installation")
 
 	params := parseFlags(cmd.Flags())
+	bodyFormat, adfBody := parseBodyFlags(cmd)
+	local := installation == jira.InstallationTypeLocal
+	cmdutil.ExitIfError(checkBodyFlags(
+		bodyFormat, cmd.Flags().Changed(flagBodyFormat), adfBody, cmd.Flags().Changed(flagADFBody),
+		params.Body, params.Template, local,
+	))
+
+	var adfDoc json.RawMessage
+	if adfBody != "" {
+		var err error
+		adfDoc, _, err = cmdcommon.ReadADFDocument(adfBody, "--"+flagADFBody, ".fields.description of jira issue view --raw")
+		cmdutil.ExitIfError(err)
+		// Reading the document consumed standard input, so there is nothing left to prompt on.
+		if adfBody == "-" {
+			params.NoInput = true
+		}
+	}
+
 	client := api.DefaultClient(params.Debug)
 	cc := createCmd{
 		client: client,
 		params: params,
+		adfDoc: adfDoc,
 	}
 
 	customFields, err := cmdcommon.ResolveCustomFields(client, params.CustomFields)
@@ -110,7 +145,16 @@ func create(cmd *cobra.Command, _ []string) {
 
 	params.Reporter = cmdcommon.GetRelevantUser(client, project, params.Reporter)
 	params.Assignee = cmdcommon.GetRelevantAssignee(client, project, params.Assignee)
-	params.Body = cmdcommon.ResolveMentions(client, "", project, params.Body, params.NoInput)
+	resolveMentions := func(body string) string {
+		return cmdcommon.ResolveMentions(client, "", project, body, params.NoInput)
+	}
+	switch {
+	case adfDoc != nil:
+	case bodyFormat == bodyFormatWiki:
+		params.Body = resolveOutsideWikiCode(params.Body, resolveMentions)
+	default:
+		params.Body = resolveMentions(params.Body)
+	}
 
 	issue, err := func() (*jira.CreateResponse, error) {
 		s := cmdutil.Info("Creating an issue...")
@@ -121,7 +165,7 @@ func create(cmd *cobra.Command, _ []string) {
 			IssueType:        params.IssueType,
 			ParentIssueKey:   params.ParentIssueKey,
 			Summary:          params.Summary,
-			Body:             params.Body,
+			Body:             description(bodyFormat, params.Body, adfDoc),
 			Reporter:         params.Reporter,
 			Assignee:         params.Assignee,
 			Priority:         params.Priority,
@@ -141,6 +185,9 @@ func create(cmd *cobra.Command, _ []string) {
 			cr.SubtaskField = handle
 		}
 
+		if adfDoc != nil {
+			return client.Create(&cr)
+		}
 		return client.CreateV2(&cr)
 	}()
 
@@ -167,6 +214,7 @@ type createCmd struct {
 	client     *jira.Client
 	issueTypes []*jira.IssueType
 	params     *cmdcommon.CreateParams
+	adfDoc     json.RawMessage
 }
 
 func (cc *createCmd) setIssueTypes() error {
@@ -292,6 +340,10 @@ func (cc *createCmd) getRemainingQuestions() []*survey.Question {
 		})
 	}
 
+	if cc.adfDoc != nil {
+		return qs
+	}
+
 	var defaultBody string
 
 	if cc.params.Template != "" || cmdutil.StdinHasData() {
@@ -333,6 +385,16 @@ func (cc *createCmd) isNonInteractive() bool {
 
 func (cc *createCmd) isMandatoryParamsMissing() bool {
 	return cc.params.Summary == "" || cc.params.IssueType == ""
+}
+
+func parseBodyFlags(cmd *cobra.Command) (format, adfBody string) {
+	format, err := cmd.Flags().GetString(flagBodyFormat)
+	cmdutil.ExitIfError(err)
+
+	adfBody, err = cmd.Flags().GetString(flagADFBody)
+	cmdutil.ExitIfError(err)
+
+	return format, adfBody
 }
 
 func parseFlags(flags query.FlagParser) *cmdcommon.CreateParams {

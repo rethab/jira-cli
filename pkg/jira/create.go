@@ -16,6 +16,10 @@ type CreateResponse struct {
 	Key string `json:"key"`
 }
 
+// WikiMarkup is a description already written in Jira wiki markup. Unlike a plain string it is sent
+// as is, without the Markdown conversion, so it only works with the v2 API.
+type WikiMarkup string
+
 // CreateRequest struct holds request data for create request.
 type CreateRequest struct {
 	Project   string
@@ -23,9 +27,11 @@ type CreateRequest struct {
 	IssueType string
 	// ParentIssueKey is required when creating a sub-task for classic project.
 	// This can also be used to attach epic for next-gen project.
-	ParentIssueKey   string
-	Summary          string
-	Body             any // string in v1/v2 and adf.ADF in v3
+	ParentIssueKey string
+	Summary        string
+	// Body is the description: a string (Markdown, converted to wiki markup), WikiMarkup (v2, sent as is),
+	// or *adf.ADF and json.RawMessage (v3, sent as is).
+	Body             any
 	Reporter         string
 	Assignee         string
 	Priority         string
@@ -134,12 +140,7 @@ func (c *Client) getRequestData(req *CreateRequest) *createRequest {
 		epicField: req.EpicField,
 	}
 
-	switch v := req.Body.(type) {
-	case string:
-		cf.Description = c.ToJiraMD(v)
-	case *adf.ADF:
-		cf.Description = v
-	}
+	cf.Description = c.description(req.Body)
 
 	data := createRequest{
 		Update: struct{}{},
@@ -220,6 +221,18 @@ func (c *Client) getRequestData(req *CreateRequest) *createRequest {
 	constructCustomFields(req.CustomFields, req.configuredCustomFields, &data)
 
 	return &data
+}
+
+func (c *Client) description(body any) any {
+	switch v := body.(type) {
+	case string:
+		return c.ToJiraMD(v)
+	case WikiMarkup:
+		return string(v)
+	case *adf.ADF, json.RawMessage:
+		return v
+	}
+	return nil
 }
 
 // assigneeField builds the assignee payload for a create request. Jira unassigns an issue
@@ -376,6 +389,12 @@ func (cfm *createFieldsMarshaler) MarshalJSON() ([]byte, error) {
 			dm[cfm.M.epicField] = epic
 		}
 		delete(dm, "name")
+	}
+
+	// The round trip above turns numbers into float64, which rounds large integers and rejects ones out of
+	// range, so a raw document has to be put back as it was given.
+	if raw, ok := cfm.M.Description.(json.RawMessage); ok {
+		dm["description"] = raw
 	}
 
 	for key, val := range cfm.M.customFields {
