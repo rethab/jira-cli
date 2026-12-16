@@ -882,23 +882,47 @@ func TestWatchIssue(t *testing.T) {
 }
 
 func TestAddIssueCommentWithVisibility(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		actualBody := new(strings.Builder)
-		_, _ = io.Copy(actualBody, r.Body)
+	tests := []struct {
+		name       string
+		internal   bool
+		visibility *CommentVisibility
+		wantBody   string
+	}{
+		{
+			name:       "role with identifier",
+			internal:   true,
+			visibility: &CommentVisibility{Type: "role", Value: "Developers", Identifier: "10002"},
+			wantBody:   `{"body":"reply","visibility":{"type":"role","value":"Developers","identifier":"10002"},"properties":[{"key":"sd.public.comment","value":{"internal":true}}]}`,
+		},
+		{
+			// Server/Data Center rejects an identifier key, so it must be left out when empty.
+			name:       "group without identifier",
+			visibility: &CommentVisibility{Type: "group", Value: "jira-administrators"},
+			wantBody:   `{"body":"reply","visibility":{"type":"group","value":"jira-administrators"},"properties":[{"key":"sd.public.comment","value":{"internal":false}}]}`,
+		},
+	}
 
-		assert.JSONEq(t,
-			`{"body":"reply","visibility":{"type":"role","value":"Developers","identifier":"10002"},"properties":[{"key":"sd.public.comment","value":{"internal":true}}]}`,
-			actualBody.String(),
-		)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				assert.Equal(t, http.MethodPost, r.Method)
+				assert.Equal(t, "/rest/api/2/issue/TEST-1/comment", r.URL.Path)
 
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(201)
-		_, _ = w.Write([]byte(`{"id":"10043"}`))
-	}))
-	defer server.Close()
+				actualBody := new(strings.Builder)
+				_, _ = io.Copy(actualBody, r.Body)
+				assert.JSONEq(t, tt.wantBody, actualBody.String())
 
-	client := NewClient(Config{Server: server.URL}, WithTimeout(3*time.Second))
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(201)
+				_, _ = w.Write([]byte(`{"id":"10043"}`))
+			}))
+			defer server.Close()
 
-	_, err := client.AddIssueComment("TEST-1", "reply", true, &CommentVisibility{Type: "role", Value: "Developers", Identifier: "10002"})
-	assert.NoError(t, err)
+			client := NewClient(Config{Server: server.URL}, WithTimeout(3*time.Second))
+
+			comment, err := client.AddIssueComment("TEST-1", "reply", tt.internal, tt.visibility)
+			assert.NoError(t, err)
+			assert.Equal(t, "10043", comment.ID)
+		})
+	}
 }
