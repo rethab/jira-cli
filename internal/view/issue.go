@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -27,6 +28,10 @@ var (
 	errNoIssueData = fmt.Errorf("no issue data to render")
 
 	errUnexpectedPreviewData = fmt.Errorf("unexpected preview data")
+
+	// Glamour v2 wraps every link in an OSC 8 hyperlink, whatever the style,
+	// and has no option to turn that off.
+	osc8Hyperlink = regexp.MustCompile(`\x1b\]8;[^\x07\x1b]*(?:\x07|\x1b\\)`)
 )
 
 type fragment struct {
@@ -544,6 +549,6 @@ func (i Issue) renderPlain(w io.Writer) error {
 	if err != nil {
 		return err
 	}
-	_, err = fmt.Fprint(w, out)
+	_, err = fmt.Fprint(w, osc8Hyperlink.ReplaceAllString(out, ""))
 	return err
 }
