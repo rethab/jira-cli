@@ -19,10 +19,11 @@ type VersionCreateRequest struct {
 	StartDate   string `json:"startDate,omitempty"`
 }
 
-// Release fetches response from /project/{projectIdOrKey}/version endpoint.
+// Release fetches response from GET /rest/api/2/project/{projectIdOrKey}/versions endpoint.
+// It uses v2 because Jira Server/Data Center has no /rest/api/3.
 func (c *Client) Release(project string) ([]*ProjectVersion, error) {
 	path := fmt.Sprintf("/project/%s/versions", project)
-	res, err := c.Get(context.Background(), path, nil)
+	res, err := c.GetV2(context.Background(), path, nil)
 	if err != nil {
 		return nil, err
 	}
