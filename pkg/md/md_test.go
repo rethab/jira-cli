@@ -43,6 +43,91 @@ func TestToJiraMDKeepsBlockSeparationAfterImage(t *testing.T) {
 	}
 }
 
+// blackfriday ignores NoIntraEmphasis for "__" and "___", and lets a single "_"
+// open emphasis inside a word. CommonMark says an underscore run between two
+// letters or digits is literal.
+func TestToJiraMDKeepsIntrawordUnderscoresLiteral(t *testing.T) {
+	cases := []struct {
+		name     string
+		input    string
+		expected string
+	}{
+		{
+			name:     "triple in link text",
+			input:    "[config___file___v1](https://example.com/config___file___v1)",
+			expected: `[config\_\_\_file\_\_\_v1|https://example.com/config___file___v1]`,
+		},
+		{name: "triple in text", input: "a___b___c", expected: `a\_\_\_b\_\_\_c`},
+		{name: "double in text", input: "my__init__.py", expected: `my\_\_init\_\_.py`},
+		{
+			name:     "single opening inside a word",
+			input:    "snake_case_ and foo_bar_ baz",
+			expected: `snake\_case\_ and foo\_bar\_ baz`,
+		},
+		{name: "non-ASCII letters and digits", input: "ö__ä__ü 1__2__3", expected: `ö\_\_ä\_\_ü 1\_\_2\_\_3`},
+		{
+			name:     "table cells",
+			input:    "| a__b__c | d |\n| --- | --- |\n| x__y__z | 1 |",
+			expected: "||a\\_\\_b\\_\\_c||d||\n|x\\_\\_y\\_\\_z|1|",
+		},
+		{name: "heading", input: "# head__ing__x", expected: `h1. head\_\_ing\_\_x`},
+		{name: "emphasis around an intraword run", input: "__foo__bar__", expected: `*foo\_\_bar*`},
+		{name: "em around an intraword run", input: "_foo_bar_", expected: `_foo\_bar_`},
+		{
+			name:     "guard: real emphasis",
+			input:    "__bold__ and ___both___ and _em_",
+			expected: "*bold* and *_both_* and _em_",
+		},
+		{name: "guard: emphasis after a space", input: "foo __bold__ bar", expected: "foo *bold* bar"},
+		{name: "guard: leading run is not intraword", input: "__init__.py", expected: "*init*.py"},
+		{name: "guard: asterisks are untouched", input: "a**b**c", expected: "a*b*c"},
+		{
+			name:     "guard: code spans",
+			input:    "`a___b___c` and ``x__y__z``",
+			expected: `{{a\_\_\_b\_\_\_c}} and {{x\_\_y\_\_z}}`,
+		},
+		{name: "fenced code has no backslashes", input: "```\nmy__init__.py\n```", expected: "{code}\nmy__init__.py\n{code}"},
+		{
+			name:     "tilde fence with info string",
+			input:    "~~~py__x\nmy__init__.py\n~~~",
+			expected: "{code:language=py__x}\nmy__init__.py\n{code}",
+		},
+		{name: "indented code block", input: "    my__init__.py", expected: "{code}\nmy__init__.py\n{code}"},
+		{
+			name:     "list continuation indented 4 spaces is text",
+			input:    "- item\n\n    my__init__.py continued",
+			expected: "* item\n\nmy\\_\\_init\\_\\_.py continued",
+		},
+		{
+			name:     "bare URL with trailing punctuation",
+			input:    "https://example.com/a__b__c.",
+			expected: `[https://example.com/a\_\_b\_\_c|https://example.com/a__b__c].`,
+		},
+		{
+			name:     "angle autolink",
+			input:    "<https://example.com/a__b__c>",
+			expected: `[https://example.com/a\_\_b\_\_c|https://example.com/a__b__c]`,
+		},
+		{
+			name:     "image destination",
+			input:    "![alt__x__y](https://example.com/i__m__g.png)",
+			expected: "!https://example.com/i__m__g.png!",
+		},
+		{name: "server mention", input: "[~user__name__x] hi a__b__c", expected: `[~user__name__x] hi a\_\_b\_\_c`},
+		{
+			name:     "cloud mention",
+			input:    "[~accountid:5b10a2844c20165700ede21g] a__b",
+			expected: `[~accountid:5b10a2844c20165700ede21g] a\_\_b`,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.expected, ToJiraMD(tc.input))
+		})
+	}
+}
+
 // Plain text doesn't count as output for the renderer's block separation, so
 // a heading or list after nothing but plain paragraphs must still start on its
 // own line. Otherwise it is glued onto the preceding paragraph line and Jira
@@ -296,6 +381,9 @@ func TestJiraMDEditRoundTripIsStable(t *testing.T) {
 		"- a real list\n- re-review",
 		"`code-with-dash` and *emphasis-with-dash*",
 		"```\ncode-block\n```",
+		"my__init__.py",
+		"a___b___c",
+		"[config___file___v1](https://example.com/config___file___v1)",
 	}
 
 	for _, in := range inputs {

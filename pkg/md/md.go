@@ -62,6 +62,12 @@ func ToJiraMD(md string, opts ...Option) string {
 	// out for placeholders that survive the render untouched, then restore
 	// them afterwards. Smart links are restored the same way, because the
 	// renderer would escape the "-" in the issue key inside the link text.
+	//
+	// blackfriday ignores NoIntraEmphasis for "__" and "___", so underscores
+	// inside a word are swapped out too (see underscore.go). That happens
+	// first, so that neighbours are judged on what the user wrote.
+	unonce := placeholderNonce()
+	md = protectIntrawordUnderscores(md, unonce)
 	nonce := placeholderNonce()
 	var restore []string
 	protected := mentionPattern.ReplaceAllStringFunc(md, func(mention string) string {
@@ -82,6 +88,7 @@ func ToJiraMD(md string, opts ...Option) string {
 	var buf bytes.Buffer
 	ast := r.Parse([]byte(protected))
 	splitTrailingPunctuation(ast, []byte(protected))
+	restoreUnderscores(ast, unonce)
 	ast.Walk(func(node *bf.Node, entering bool) bf.WalkStatus {
 		// Jira wiki image syntax (!url!) has no place for alt text, so the
 		// image node's children (the alt text) must be skipped, otherwise
