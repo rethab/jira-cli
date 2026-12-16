@@ -310,7 +310,8 @@ func (rt *cfAccessRoundTripper) RoundTrip(req *http.Request) (*http.Response, er
 	return rt.rt.RoundTrip(req)
 }
 
-// WithTimeout is a functional opt to attach timeout to the client.
+// WithTimeout is a functional opt to limit connection setup: the TCP connect
+// and the TLS handshake.
 func WithTimeout(to time.Duration) ClientFunc {
 	return func(c *Client) {
 		c.timeout = to

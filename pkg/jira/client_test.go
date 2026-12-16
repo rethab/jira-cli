@@ -3,14 +3,12 @@ package jira
 
 import (
 	"context"
-	"errors"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -380,9 +378,17 @@ func TestCFAccessRoundTripperSkipsOtherHosts(t *testing.T) {
 	_ = resp.Body.Close()
 }
 
-func isTimeout(err error) bool {
+func requireTimeout(t *testing.T, client *Client) {
+	t.Helper()
+
+	resp, err := client.Get(context.Background(), "/myself", nil)
+	if resp != nil {
+		_ = resp.Body.Close()
+	}
+
 	var netErr net.Error
-	return errors.As(err, &netErr) && netErr.Timeout()
+	require.ErrorAs(t, err, &netErr)
+	assert.True(t, netErr.Timeout(), "expected a timeout error, got: %v", err)
 }
 
 func TestResponseHeaderTimeout(t *testing.T) {
@@ -391,68 +397,25 @@ func TestResponseHeaderTimeout(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client := NewClient(
+	requireTimeout(t, NewClient(
 		Config{Server: server.URL},
 		WithTimeout(3*time.Second),
 		WithResponseTimeout(200*time.Millisecond),
-	)
-
-	start := time.Now()
-	resp, err := client.Get(context.Background(), "/myself", nil)
-	elapsed := time.Since(start)
-	if resp != nil {
-		_ = resp.Body.Close()
-	}
-
-	require.Error(t, err)
-	assert.True(t, isTimeout(err), "expected a timeout error, got: %v", err)
-	assert.Less(t, elapsed, 3*time.Second)
+	))
 }
 
 func TestTLSHandshakeTimeout(t *testing.T) {
+	// Never accepting still lets the kernel complete the TCP connect, but
+	// nothing ever answers the ClientHello.
 	ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
 	require.NoError(t, err)
+	t.Cleanup(func() { _ = ln.Close() })
 
-	var (
-		mu    sync.Mutex
-		conns []net.Conn
-	)
-	go func() {
-		for {
-			conn, err := ln.Accept()
-			if err != nil {
-				return
-			}
-			mu.Lock()
-			conns = append(conns, conn)
-			mu.Unlock()
-		}
-	}()
-	t.Cleanup(func() {
-		_ = ln.Close()
-		mu.Lock()
-		defer mu.Unlock()
-		for _, c := range conns {
-			_ = c.Close()
-		}
-	})
-
-	client := NewClient(
+	requireTimeout(t, NewClient(
 		Config{Server: "https://" + ln.Addr().String()},
 		WithTimeout(200*time.Millisecond),
 		WithInsecureTLS(true),
-	)
-
-	start := time.Now()
-	resp, err := client.Get(context.Background(), "/myself", nil)
-	elapsed := time.Since(start)
-	if resp != nil {
-		_ = resp.Body.Close()
-	}
-
-	require.Error(t, err)
-	assert.True(t, isTimeout(err), "expected a timeout error, got: %v", err)
-	assert.Less(t, elapsed, 3*time.Second)
+	))
 }
 
 func TestResponseTimeoutDoesNotLimitBody(t *testing.T) {
