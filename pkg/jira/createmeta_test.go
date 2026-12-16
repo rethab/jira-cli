@@ -55,11 +55,9 @@ func TestGetCreateMeta(t *testing.T) {
 			Name: "Test Project",
 			IssueTypes: []*CreateMetaIssueType{
 				{
-					IssueType: IssueType{
-						ID:      "10001",
-						Name:    "Epic",
-						Subtask: false,
-					},
+					ID:      "10001",
+					Name:    "Epic",
+					Subtask: false,
 					Fields: map[string]IssueTypeField{
 						"customfield_10011": {
 							Name: "Epic Name",

@@ -49,16 +49,17 @@ func TestADFMarkdownASCIIEscapesAngleBrackets(t *testing.T) {
 			{
 				NodeType: NodeParagraph,
 				Content: []*Node{
-					{NodeType: ChildNodeText, NodeValue: NodeValue{Text: "a <b> c"}},
+					{NodeType: ChildNodeText, Text: "a <b> c"},
 					{
-						NodeType:  ChildNodeText,
-						NodeValue: NodeValue{Text: "d <e> f", Marks: []MarkNode{{MarkType: MarkCode}}},
+						NodeType: ChildNodeText,
+						Text:     "d <e> f",
+						Marks:    []MarkNode{{MarkType: MarkCode}},
 					},
 				},
 			},
 			{
 				NodeType: NodeCodeBlock,
-				Content:  []*Node{{NodeType: ChildNodeText, NodeValue: NodeValue{Text: "g <h> i"}}},
+				Content:  []*Node{{NodeType: ChildNodeText, Text: "g <h> i"}},
 			},
 		},
 	}
@@ -91,7 +92,7 @@ func TestADFReplaceAll(t *testing.T) {
 }
 
 func TestHasMedia(t *testing.T) {
-	text := func(s string) *Node { return &Node{NodeType: ChildNodeText, NodeValue: NodeValue{Text: s}} }
+	text := func(s string) *Node { return &Node{NodeType: ChildNodeText, Text: s} }
 	para := func(c ...*Node) *Node { return &Node{NodeType: NodeParagraph, Content: c} }
 	media := &Node{NodeType: NodeMedia, Attributes: map[string]any{"id": "abc", "type": "file"}}
 

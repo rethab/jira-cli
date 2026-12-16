@@ -56,7 +56,7 @@ func TestGetIssue(t *testing.T) {
 					{
 						NodeType: "paragraph",
 						Content: []*adf.Node{
-							{NodeType: "text", NodeValue: adf.NodeValue{Text: "Test description"}},
+							{NodeType: "text", Text: "Test description"},
 						},
 					},
 				},

@@ -175,7 +175,7 @@ func (m *ActionModal) Draw(screen tcell.Screen) {
 	// Reset the text and find out how wide it is.
 	m.frame.Clear()
 	var lines []string
-	for _, line := range strings.Split(m.text, "\n") {
+	for line := range strings.SplitSeq(m.text, "\n") {
 		if len(line) == 0 {
 			lines = append(lines, "")
 			continue

@@ -110,28 +110,21 @@ func clone(cmd *cobra.Command, args []string) {
 	cmdutil.Success("Issue cloned\n%s", cmdutil.GenerateServerBrowseURL(server, clonedIssueKey))
 
 	var wg sync.WaitGroup
-	wg.Add(1)
 
-	go func() {
-		defer wg.Done()
-
+	wg.Go(func() {
 		if err := client.LinkIssue(key, clonedIssueKey, "Cloners"); err != nil {
 			fmt.Println()
 			cmdutil.Failed("Unable to link cloned issue")
 		}
-	}()
+	})
 
 	if cp.assignee != "" {
-		wg.Add(1)
-
-		go func() {
-			defer wg.Done()
-
+		wg.Go(func() {
 			if err := api.ProxyAssignIssue(client, clonedIssueKey, assignee, ""); err != nil {
 				fmt.Println()
 				cmdutil.Failed("Unable to set assignee: %s", err.Error())
 			}
-		}()
+		})
 	}
 
 	s := cmdutil.Info("Updating metadata...")

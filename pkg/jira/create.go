@@ -3,6 +3,7 @@ package jira
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"strconv"
 	"strings"
@@ -397,9 +398,7 @@ func (cfm *createFieldsMarshaler) MarshalJSON() ([]byte, error) {
 		dm["description"] = raw
 	}
 
-	for key, val := range cfm.M.customFields {
-		dm[key] = val
-	}
+	maps.Copy(dm, cfm.M.customFields)
 
 	return json.Marshal(dm)
 }

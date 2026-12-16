@@ -161,14 +161,12 @@ func (mc *moveCmd) learn(g *graph, project, issueType string) (int, error) {
 	sem := make(chan struct{}, sampleWorkers)
 	var wg sync.WaitGroup
 	for i, key := range keys {
-		wg.Add(1)
 		sem <- struct{}{}
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			defer func() { <-sem }()
 
 			changelogs[i], errs[i] = api.ProxyChangelog(mc.client, key)
-		}()
+		})
 	}
 	wg.Wait()
 

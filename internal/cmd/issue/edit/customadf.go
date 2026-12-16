@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -163,9 +164,7 @@ func adfFieldsWrite(client *jira.Client, params *editParams) func(skipNotify boo
 	}
 
 	fields := make(map[string]json.RawMessage, len(params.customADFFields)+1)
-	for id, doc := range params.customADFFields {
-		fields[id] = doc
-	}
+	maps.Copy(fields, params.customADFFields)
 	if params.adfDoc != nil {
 		fields["description"] = params.adfDoc
 	}

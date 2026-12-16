@@ -45,7 +45,7 @@ func TestBuildEditRequestConvertsMarkdownBody(t *testing.T) {
 func TestEditorBodyIsMarkdown(t *testing.T) {
 	tests := []struct {
 		name        string
-		description interface{} // string on-prem/Server, *adf.ADF on Cloud
+		description any // string on-prem/Server, *adf.ADF on Cloud
 		want        string
 	}{
 		{
@@ -63,7 +63,7 @@ func TestEditorBodyIsMarkdown(t *testing.T) {
 						NodeType:   adf.NodeHeading,
 						Attributes: map[string]any{"level": float64(1)},
 						Content: []*adf.Node{
-							{NodeType: adf.ChildNodeText, NodeValue: adf.NodeValue{Text: "Heading"}},
+							{NodeType: adf.ChildNodeText, Text: "Heading"},
 						},
 					},
 				},
@@ -191,13 +191,13 @@ func TestCheckImageLoss(t *testing.T) {
 		Version: 1,
 		DocType: "doc",
 		Content: []*adf.Node{
-			{NodeType: adf.NodeParagraph, Content: []*adf.Node{{NodeType: adf.ChildNodeText, NodeValue: adf.NodeValue{Text: "hi"}}}},
+			{NodeType: adf.NodeParagraph, Content: []*adf.Node{{NodeType: adf.ChildNodeText, Text: "hi"}}},
 		},
 	}
 
 	tests := []struct {
 		name        string
-		description interface{}
+		description any
 		params      *editParams
 		wantErr     bool
 	}{
@@ -242,9 +242,9 @@ func TestCloudInteractiveEditKeepsSmartLinks(t *testing.T) {
 			{
 				NodeType: adf.NodeParagraph,
 				Content: []*adf.Node{
-					{NodeType: adf.ChildNodeText, NodeValue: adf.NodeValue{Text: "Blocked by"}},
+					{NodeType: adf.ChildNodeText, Text: "Blocked by"},
 					{NodeType: adf.InlineNodeCard, Attributes: map[string]any{"url": url}},
-					{NodeType: adf.ChildNodeText, NodeValue: adf.NodeValue{Text: "until Friday"}},
+					{NodeType: adf.ChildNodeText, Text: "until Friday"},
 				},
 			},
 		},
@@ -280,7 +280,7 @@ func TestQuestionsSkipDescriptionEditorWhenItEmbedsMedia(t *testing.T) {
 
 	tests := []struct {
 		name        string
-		description interface{}
+		description any
 		params      *editParams
 		want        []string
 	}{
