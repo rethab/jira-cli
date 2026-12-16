@@ -513,6 +513,29 @@ func TestPlainIssueViewKeepsAngleBrackets(t *testing.T) {
 	assert.Contains(t, out, "if (a<b && b>c) {}")
 }
 
+// Glamour v2 wraps every link in an OSC 8 hyperlink, whatever the style, and
+// offers no option to turn that off. Piped output must not carry them.
+func TestPlainIssueViewHasNoHyperlinks(t *testing.T) {
+	t.Parallel()
+
+	data := decoratedIssue()
+	data.Fields.Description = adfBody("See https://test.local/browse/TEST-2 for details")
+
+	issue := Issue{
+		Server:  "https://test.local",
+		Data:    data,
+		Display: DisplayFormat{Plain: true},
+		Options: IssueOption{NumComments: 2},
+	}
+
+	var b bytes.Buffer
+	assert.NoError(t, issue.renderPlain(&b))
+
+	out := b.String()
+	assert.Contains(t, out, "https://test.local/browse/TEST-2")
+	assert.NotContains(t, out, "\x1b]8;")
+}
+
 // Known issue: a link inside a table whose URL is longer than the terminal
 // width still leaks one non-ASCII rune into plain output. Glamour truncates
 // the URL with a hardcoded "…" (ansi/table_links.go), which the style config

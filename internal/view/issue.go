@@ -4,10 +4,12 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 
-	"github.com/charmbracelet/glamour"
+	"charm.land/glamour/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/fatih/color"
 
 	"github.com/rethab/jira-cli/internal/cmdutil"
@@ -26,6 +28,10 @@ var (
 	errNoIssueData = fmt.Errorf("no issue data to render")
 
 	errUnexpectedPreviewData = fmt.Errorf("unexpected preview data")
+
+	// Glamour v2 wraps every link in an OSC 8 hyperlink, whatever the style,
+	// and has no option to turn that off.
+	osc8Hyperlink = regexp.MustCompile(`\x1b\]8;[^\x07\x1b]*(?:\x07|\x1b\\)`)
 )
 
 type fragment struct {
@@ -81,7 +87,9 @@ func (i Issue) Render() error {
 	if err != nil {
 		return err
 	}
-	return tui.PagerOut(out)
+	// Glamour emits true color regardless of the terminal; downsample to what
+	// it supports and honor NO_COLOR.
+	return tui.PagerOut(lipgloss.Sprint(out))
 }
 
 // issuePreviewRenderFn builds a renderFn for tui.WithViewModeFunc that renders the issue
@@ -100,7 +108,12 @@ func issuePreviewRenderFn(server string, opts IssueOption, renderer *glamour.Ter
 				Data:    data,
 				Options: opts,
 			}
-			return iss.RenderedOut(renderer)
+			out, err := iss.RenderedOut(renderer)
+			if err != nil {
+				return "", err
+			}
+			// The TUI pages this too, so it gets the same downsampling as Render.
+			return lipgloss.Sprint(out), nil
 		default:
 			return "", fmt.Errorf("%w of type %T", errUnexpectedPreviewData, i)
 		}
@@ -536,6 +549,6 @@ func (i Issue) renderPlain(w io.Writer) error {
 	if err != nil {
 		return err
 	}
-	_, err = fmt.Fprint(w, out)
+	_, err = fmt.Fprint(w, osc8Hyperlink.ReplaceAllString(out, ""))
 	return err
 }
