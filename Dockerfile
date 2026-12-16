@@ -9,7 +9,7 @@
 # Pinned to the same patch as the `toolchain` directive in go.mod: whenever a
 # floating tag lags it, GOTOOLCHAIN=auto downloads the pinned toolchain during
 # every one of the four platform builds, and fails outright without a proxy.
-FROM --platform=$BUILDPLATFORM golang:1.26.12-alpine3.24 AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.25 AS builder
 
 ARG TARGETOS
 ARG TARGETARCH
@@ -41,7 +41,7 @@ RUN set -eux; \
 # Kept free of RUN instructions: they would execute on the target platform
 # and drag QEMU back into CI. The TLS certificates that apk used to install
 # here ship with the base image (ca-certificates-bundle) since Alpine 3.9.
-FROM alpine:3.24
+FROM alpine:3.25
 
 WORKDIR /root/
 
