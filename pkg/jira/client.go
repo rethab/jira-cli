@@ -164,7 +164,10 @@ type Client struct {
 	authType     *AuthType
 	token        string
 	timeout      time.Duration
-	debug        bool
+	// responseTimeout bounds the wait for response headers once the request is
+	// written. Zero means no limit.
+	responseTimeout time.Duration
+	debug           bool
 	// mdOptions decide how markdown is converted: only Cloud understands
 	// smart links.
 	mdOptions []md.Option
@@ -202,6 +205,11 @@ func NewClient(c Config, opts ...ClientFunc) *Client {
 		DialContext: (&net.Dialer{
 			Timeout: client.timeout,
 		}).DialContext,
+		// The dialer timeout only covers the TCP connect: without these, a server
+		// that accepts the connection and then stalls hangs the request forever.
+		// The response body is left unbounded so large downloads aren't cut off.
+		TLSHandshakeTimeout:   client.timeout,
+		ResponseHeaderTimeout: client.responseTimeout,
 	}
 
 	if c.AuthType != nil && *c.AuthType == AuthTypeMTLS {
@@ -302,10 +310,19 @@ func (rt *cfAccessRoundTripper) RoundTrip(req *http.Request) (*http.Response, er
 	return rt.rt.RoundTrip(req)
 }
 
-// WithTimeout is a functional opt to attach timeout to the client.
+// WithTimeout is a functional opt to limit connection setup: the TCP connect
+// and the TLS handshake.
 func WithTimeout(to time.Duration) ClientFunc {
 	return func(c *Client) {
 		c.timeout = to
+	}
+}
+
+// WithResponseTimeout is a functional opt to limit how long to wait for the
+// server's response headers once the request has been sent.
+func WithResponseTimeout(to time.Duration) ClientFunc {
+	return func(c *Client) {
+		c.responseTimeout = to
 	}
 }
 

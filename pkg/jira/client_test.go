@@ -3,6 +3,8 @@ package jira
 
 import (
 	"context"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -374,4 +376,81 @@ func TestCFAccessRoundTripperSkipsOtherHosts(t *testing.T) {
 	assert.NoError(t, err)
 
 	_ = resp.Body.Close()
+}
+
+func requireTimeout(t *testing.T, client *Client) {
+	t.Helper()
+
+	resp, err := client.Get(context.Background(), "/myself", nil)
+	if resp != nil {
+		_ = resp.Body.Close()
+	}
+
+	var netErr net.Error
+	require.ErrorAs(t, err, &netErr)
+	assert.True(t, netErr.Timeout(), "expected a timeout error, got: %v", err)
+}
+
+func TestResponseHeaderTimeout(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		<-r.Context().Done()
+	}))
+	defer server.Close()
+
+	requireTimeout(t, NewClient(
+		Config{Server: server.URL},
+		WithTimeout(3*time.Second),
+		WithResponseTimeout(200*time.Millisecond),
+	))
+}
+
+func TestTLSHandshakeTimeout(t *testing.T) {
+	// Never accepting still lets the kernel complete the TCP connect, but
+	// nothing ever answers the ClientHello.
+	ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = ln.Close() })
+
+	requireTimeout(t, NewClient(
+		Config{Server: "https://" + ln.Addr().String()},
+		WithTimeout(200*time.Millisecond),
+		WithInsecureTLS(true),
+	))
+}
+
+func TestResponseTimeoutDoesNotLimitBody(t *testing.T) {
+	const responseTimeout = 500 * time.Millisecond
+
+	release := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(200)
+		w.(http.Flusher).Flush()
+		select {
+		case <-release:
+		case <-r.Context().Done():
+			return
+		}
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	defer server.Close()
+
+	client := NewClient(
+		Config{Server: server.URL},
+		WithTimeout(3*time.Second),
+		WithResponseTimeout(responseTimeout),
+	)
+
+	resp, err := client.Get(context.Background(), "/myself", nil)
+	require.NoError(t, err)
+	defer func() { _ = resp.Body.Close() }()
+
+	// Holding the body back past the limit only passes if the limit stopped
+	// counting once the headers arrived.
+	time.Sleep(responseTimeout + 100*time.Millisecond)
+	close(release)
+
+	body, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"ok":true}`, string(body))
 }

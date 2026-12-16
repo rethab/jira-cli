@@ -88,6 +88,8 @@ PR asking for it.
   wording.
 - `jira issue edit` won't replace a description that embeds images unless `--allow-image-loss` is passed. [#1005]
 - An HTML response from an SSO redirect, VPN portal, or proxy gives a readable error. [#630]
+- Requests time out if Jira doesn't answer within 60s; set `timeout` in the config (or `JIRA_TIMEOUT`) to change it,
+  `0` to wait forever. [#1041]
 - Releases ship SLSA provenance and an SBOM; every merge to `main` publishes a snapshot cask and Docker image.
 
 The fork also fixes a number of open upstream bugs; see the [commit history](https://github.com/rethab/jira-cli/commits/main).
@@ -112,6 +114,7 @@ The fork also fixes a number of open upstream bugs; see the [commit history](htt
 [#1005]: https://github.com/ankitpokhrel/jira-cli/issues/1005
 [#1006]: https://github.com/ankitpokhrel/jira-cli/issues/1006
 [#1023]: https://github.com/ankitpokhrel/jira-cli/pull/1023
+[#1041]: https://github.com/ankitpokhrel/jira-cli/issues/1041
 
 ## Supported platforms
 > [!NOTE]
@@ -233,6 +236,26 @@ authentication types. Basic auth is used by default.
 * If your server sits behind Cloudflare Access, run `jira init`, select installation type `Local`, and then select authentication
   type as `cf-access`. The tool fetches an access token through `cloudflared`'s login flow (opening your browser if needed) and
   sends it with every request. No `JIRA_API_TOKEN` is required.
+
+#### Request timeout
+
+If Jira accepts the connection but doesn't start answering within 60 seconds, the command fails instead of hanging.
+Connecting and the TLS handshake are limited to 15 seconds. Downloading or uploading a response body isn't limited.
+
+A busy Jira Data Center instance may need longer. Set `timeout` in the config file, or the `JIRA_TIMEOUT` environment
+variable, which takes precedence:
+
+```yaml
+timeout: 2m
+```
+
+```sh
+$ JIRA_TIMEOUT=90s jira issue list
+```
+
+The value is a duration such as `90s` or `2m`, or a bare number of seconds (`120`). Use `0` to wait indefinitely. Prefer
+a longer timeout over `0`, and be careful with writes such as `jira issue create`: a request that times out may still
+have been processed by Jira, so retrying it can create a duplicate.
 
 #### Shell completion
 Check `jira completion --help` for more info on setting up a Bash/Zsh shell completion.
