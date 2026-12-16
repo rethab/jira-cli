@@ -215,16 +215,16 @@ func GetRelevantUser(client *jira.Client, project string, user string) string {
 	if user == "" {
 		return ""
 	}
-	key, err := RelevantUserKey(client, project, user)
+	key, err := relevantUserKey(client, project, user)
 	if err != nil {
 		cmdutil.Failed("%s", err.Error())
 	}
 	return key
 }
 
-// RelevantUserKey is GetRelevantUser that returns the error instead of exiting. An ambiguous
+// relevantUserKey is GetRelevantUser that returns the error instead of exiting. An ambiguous
 // name is an error rather than the first search result, which can be the wrong person.
-func RelevantUserKey(client *jira.Client, project string, user string) (string, error) {
+func relevantUserKey(client *jira.Client, project string, user string) (string, error) {
 	u, err := FindUser(client, project, "", user, nil)
 	if err != nil {
 		return "", err

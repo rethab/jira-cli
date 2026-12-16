@@ -431,14 +431,7 @@ func assignIssue(client *jira.Client, project, key, assignee string) error {
 		}
 		return nil
 	}
-	user, err := cmdcommon.FindUser(client, project, key, assignee, nil)
-	if err != nil {
-		return fmt.Errorf("unable to find assignee: %w", err)
-	}
-	if err = api.ProxyAssignIssue(client, key, user, assignee); err != nil {
-		return fmt.Errorf("unable to set assignee: %w", err)
-	}
-	return nil
+	return cmdcommon.AssignUser(client, project, key, assignee)
 }
 
 type editCmd struct {

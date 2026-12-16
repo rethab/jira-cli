@@ -117,7 +117,7 @@ func clone(cmd *cobra.Command, args []string) {
 		go func() {
 			defer wg.Done()
 
-			if err := assignClone(client, project, clonedIssueKey, cp.assignee); err != nil {
+			if err := cmdcommon.AssignUser(client, project, clonedIssueKey, cp.assignee); err != nil {
 				fmt.Println()
 				cmdutil.Failed("Error: %s", err.Error())
 			}
@@ -283,15 +283,4 @@ func setFlags(cmd *cobra.Command) {
 	cmd.Flags().StringArrayP("replace", "H", []string{}, "Replace strings in summary and body. Format <search>:<replace>, eg: \"find me:replace with me\". "+
 		"Split on the first colon, so only the replacement may contain colons")
 	cmd.Flags().Bool("web", false, "Open in web browser after successful cloning")
-}
-
-func assignClone(client *jira.Client, project, key, assignee string) error {
-	user, err := cmdcommon.FindUser(client, project, key, assignee, nil)
-	if err != nil {
-		return fmt.Errorf("unable to find assignee: %w", err)
-	}
-	if err = api.ProxyAssignIssue(client, key, user, jira.AssigneeDefault); err != nil {
-		return fmt.Errorf("unable to set assignee: %w", err)
-	}
-	return nil
 }

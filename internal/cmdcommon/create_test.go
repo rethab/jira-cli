@@ -277,7 +277,7 @@ func TestRelevantUserKey(t *testing.T) {
 	t.Run("ambiguous name is an error instead of the first user", func(t *testing.T) {
 		requests = 0
 
-		key, err := RelevantUserKey(client, "TEST", "Jane Doe")
+		key, err := relevantUserKey(client, "TEST", "Jane Doe")
 		require.Error(t, err)
 		assert.Empty(t, key)
 		assert.Contains(t, err.Error(), "accountid:5b10ac8d82e05b22cc7d4ef5")
@@ -285,7 +285,7 @@ func TestRelevantUserKey(t *testing.T) {
 	})
 
 	t.Run("unique name is resolved to its account id", func(t *testing.T) {
-		key, err := RelevantUserKey(client, "TEST", "Joe Roe")
+		key, err := relevantUserKey(client, "TEST", "Joe Roe")
 		require.NoError(t, err)
 		assert.Equal(t, "5b10a2844c20165700ede22h", key)
 	})
@@ -293,7 +293,7 @@ func TestRelevantUserKey(t *testing.T) {
 	t.Run("account id makes no request", func(t *testing.T) {
 		requests = 0
 
-		key, err := RelevantUserKey(client, "TEST", "accountid:5b10ac8d82e05b22cc7d4ef5")
+		key, err := relevantUserKey(client, "TEST", "accountid:5b10ac8d82e05b22cc7d4ef5")
 		require.NoError(t, err)
 		assert.Equal(t, "5b10ac8d82e05b22cc7d4ef5", key)
 		assert.Zero(t, requests)

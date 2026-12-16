@@ -65,12 +65,10 @@ func TestBuildOptionsActions(t *testing.T) {
 	options := buildOptions(nil, false, false)
 
 	require.Len(t, options, 5)
-	assert.Equal(t, optionSearch, options[0].action)
-	assert.Equal(t, optionDefault, options[1].action)
-	assert.Equal(t, optionNone, options[2].action)
-	assert.Equal(t, optionCancel, options[3].action)
-	assert.Empty(t, options[4].action, "the separator is not a choice")
-	assert.Nil(t, options[4].user)
+	assert.Equal(t, []string{optionSearch, optionDefault, optionNone, optionCancel, lineBreak}, labels(options))
+	for _, o := range options {
+		assert.Nil(t, o.user, "%s is not a user", o.label)
+	}
 }
 
 func TestCheckArgs(t *testing.T) {

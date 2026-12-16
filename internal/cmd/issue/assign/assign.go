@@ -14,6 +14,7 @@ import (
 	"github.com/rethab/jira-cli/api"
 	"github.com/rethab/jira-cli/internal/cmdcommon"
 	"github.com/rethab/jira-cli/internal/cmdutil"
+	"github.com/rethab/jira-cli/internal/mention"
 	"github.com/rethab/jira-cli/internal/query"
 	"github.com/rethab/jira-cli/pkg/jira"
 )
@@ -40,8 +41,7 @@ $ jira issue assign ISSUE-1 default
 # Unassign
 $ jira issue assign ISSUE-1 x`
 
-	maxResults = 100
-	lineBreak  = "----------"
+	lineBreak = "----------"
 
 	optionSearch  = "[Search...]"
 	optionDefault = "Default"
@@ -81,7 +81,7 @@ func assign(cmd *cobra.Command, args []string) {
 	nonInteractive := params.noInput || cmdutil.StdinHasData()
 
 	cmdutil.ExitIfError(checkArgs(params, nonInteractive))
-	cmdutil.ExitIfError(ac.setIssueKey(project))
+	cmdutil.ExitIfError(ac.setIssueKey())
 
 	u, assignee, err := ac.findAssignee(nonInteractive)
 	if err != nil {
@@ -167,7 +167,7 @@ type assignCmd struct {
 	params  *assignParams
 }
 
-func (ac *assignCmd) setIssueKey(project string) error {
+func (ac *assignCmd) setIssueKey() error {
 	if ac.params.key != "" {
 		return nil
 	}
@@ -182,90 +182,82 @@ func (ac *assignCmd) setIssueKey(project string) error {
 	if err := survey.Ask([]*survey.Question{qs}, &ans); err != nil {
 		return err
 	}
-	ac.params.key = cmdutil.GetJiraIssueKey(project, ans)
+	ac.params.key = cmdutil.GetJiraIssueKey(ac.project, ans)
 
 	return nil
 }
 
-// findAssignee returns the user to assign, or one of the jira.AssigneeNone and
-// jira.AssigneeDefault sentinels when there is none.
+// findAssignee returns the user to assign, or jira.AssigneeNone or jira.AssigneeDefault when
+// the issue is to be unassigned or assigned to the project default.
 func (ac *assignCmd) findAssignee(nonInteractive bool) (*jira.User, string, error) {
 	lu := strings.ToLower(ac.params.user)
 
 	switch lu {
-	case "x", strings.ToLower(optionNone):
+	case cmdcommon.AssigneeUnassign, strings.ToLower(optionNone):
 		return nil, jira.AssigneeNone, nil
 	case jira.AssigneeDefault:
 		return nil, jira.AssigneeDefault, nil
 	}
 
-	var (
-		u   *jira.User
-		err error
-	)
 	switch {
 	case ac.params.user == "":
-		u, err = ac.pick("", nil)
+		return ac.pick(nil)
 	case nonInteractive:
-		u, err = cmdcommon.FindUser(ac.client, ac.project, ac.params.key, ac.params.user, nil)
-	default:
-		s := cmdutil.Info("Fetching available users. Please wait...")
-		defer s.Stop()
-
-		// The spinner would overwrite the prompt, and Stop is safe to repeat.
-		pick := func(query string, candidates []*jira.User) (*jira.User, error) {
-			s.Stop()
-			return ac.pick(query, candidates)
-		}
-		u, err = cmdcommon.FindUser(ac.client, ac.project, ac.params.key, ac.params.user, pick)
+		u, err := cmdcommon.FindUser(ac.client, ac.project, ac.params.key, ac.params.user, nil)
+		return u, "", err
 	}
 
-	var chosen sentinel
-	if errors.As(err, &chosen) {
-		return nil, string(chosen), nil
+	s := cmdutil.Info("Fetching available users. Please wait...")
+	defer s.Stop()
+
+	// The picker can choose Default or No-one, which are no users for FindUser to return.
+	var action string
+	pick := func(_ string, candidates []*jira.User) (*jira.User, error) {
+		// The spinner would overwrite the prompt, and Stop is safe to repeat.
+		s.Stop()
+		u, a, err := ac.pick(candidates)
+		action = a
+		return u, err
+	}
+	u, err := cmdcommon.FindUser(ac.client, ac.project, ac.params.key, ac.params.user, pick)
+	if action != "" {
+		return nil, action, nil
 	}
 	return u, "", err
 }
 
-// sentinel is the error a pick ends with when the user chose Default or No-one instead of a
-// user, which are not users to look up.
-type sentinel string
-
-func (s sentinel) Error() string { return "assignee " + string(s) }
-
 type option struct {
 	label string
-	// user is the user the option stands for. action is set for the options that are none.
-	user   *jira.User
-	action string
+	// user is nil for the actions and the separator.
+	user *jira.User
 }
 
 // buildOptions lists the choices of the picker. Users with the same label get their handle
 // appended, and the answer is mapped back by index so that the second of them can be chosen.
 func buildOptions(users []*jira.User, local, last bool) []option {
-	var found []option
-
-	seen := make(map[string]int)
+	var active []*jira.User
 	for _, u := range users {
-		if !u.Active {
-			continue
-		}
-		label := u.DisplayName
-		if u.Name != "" {
-			label += fmt.Sprintf(" (%s)", u.Name)
-		}
-		seen[label]++
-		found = append(found, option{label: label, user: u})
-	}
-	for i, o := range found {
-		if seen[o.label] > 1 {
-			found[i].label += fmt.Sprintf(" (%s)", cmdcommon.UserHandle(o.user, local))
+		if u.Active {
+			active = append(active, u)
 		}
 	}
 
-	always := []option{{label: optionDefault, action: optionDefault}, {label: optionNone, action: optionNone}, {label: optionCancel, action: optionCancel}}
+	label := func(u *jira.User) string {
+		if u.Name != "" {
+			return fmt.Sprintf("%s (%s)", u.DisplayName, u.Name)
+		}
+		return u.DisplayName
+	}
+	handle := func(u *jira.User) string { return mention.Handle(u, local) }
+
+	found := make([]option, 0, len(active))
+	for i, l := range cmdcommon.DistinctLabels(active, label, handle) {
+		found = append(found, option{label: l, user: active[i]})
+	}
+
+	always := []option{{label: optionDefault}, {label: optionNone}, {label: optionCancel}}
 	separator := option{label: lineBreak}
-	options := []option{{label: optionSearch, action: optionSearch}}
+	options := []option{{label: optionSearch}}
 
 	if last {
 		options = append(options, found...)
@@ -280,10 +272,12 @@ func buildOptions(users []*jira.User, local, last bool) []option {
 	return options
 }
 
-// pick lets the user choose among candidates, search for others, or choose Default or No-one.
-func (ac *assignCmd) pick(_ string, candidates []*jira.User) (*jira.User, error) {
+// pick lets the user choose among candidates, search for others, or choose Default or No-one,
+// which it returns as jira.AssigneeDefault or jira.AssigneeNone.
+func (ac *assignCmd) pick(candidates []*jira.User) (*jira.User, string, error) {
 	users := candidates
 	last := len(users) > 0
+	search := cmdcommon.AssignableUsers(ac.client, ac.project, ac.params.key)
 
 	for {
 		options := buildOptions(users, ac.local, last)
@@ -299,28 +293,29 @@ func (ac *assignCmd) pick(_ string, candidates []*jira.User) (*jira.User, error)
 			Options: labels,
 		}, &idx)
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
 
 		chosen := options[idx]
-		switch {
-		case chosen.user != nil:
-			return chosen.user, nil
-		case chosen.action == optionCancel:
+		if chosen.user != nil {
+			return chosen.user, "", nil
+		}
+		switch chosen.label {
+		case optionCancel:
 			cmdutil.Fail("Action aborted")
 			os.Exit(0)
-		case chosen.action == optionDefault:
-			return nil, sentinel(jira.AssigneeDefault)
-		case chosen.action == optionNone:
-			return nil, sentinel(jira.AssigneeNone)
-		case chosen.action == optionSearch:
+		case optionDefault:
+			return nil, jira.AssigneeDefault, nil
+		case optionNone:
+			return nil, jira.AssigneeNone, nil
+		case optionSearch:
 			keyword, err := ac.getSearchKeyword()
 			if err != nil {
-				return nil, err
+				return nil, "", err
 			}
-			users, err = ac.searchUsers(keyword)
+			users, err = search(keyword)
 			if err != nil {
-				return nil, err
+				return nil, "", err
 			}
 			last = true
 		}
@@ -353,15 +348,6 @@ func (ac *assignCmd) getSearchKeyword() (string, error) {
 	err := survey.Ask([]*survey.Question{qs}, &keyword)
 
 	return keyword, err
-}
-
-func (ac *assignCmd) searchUsers(keyword string) ([]*jira.User, error) {
-	return api.ProxyUserSearch(ac.client, &jira.UserSearchOptions{
-		Query:      keyword,
-		Project:    ac.project,
-		IssueKey:   ac.params.key,
-		MaxResults: maxResults,
-	})
 }
 
 // displayName names u in the messages. A user given by account id was never looked up, so

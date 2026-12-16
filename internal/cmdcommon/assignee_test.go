@@ -2,11 +2,17 @@ package cmdcommon
 
 import (
 	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"testing"
+	"time"
 
+	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/rethab/jira-cli/internal/mention"
 	"github.com/rethab/jira-cli/pkg/jira"
 )
 
@@ -18,7 +24,7 @@ var (
 	janeGone  = &jira.User{AccountID: "5b10a2844c20165700ede24j", Name: "jgone", DisplayName: "Jane Gone", Active: false}
 )
 
-func lookupReturning(users ...*jira.User) (UserLookup, *[]string) {
+func lookupReturning(users ...*jira.User) (mention.Lookup, *[]string) {
 	var queries []string
 	return func(q string) ([]*jira.User, error) {
 		queries = append(queries, q)
@@ -40,7 +46,7 @@ func TestResolveUserAccountID(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			lookup, queries := lookupReturning(janeDoe)
 
-			got, err := ResolveUser(tc.input, false, lookup, nil)
+			got, err := resolveUser(tc.input, false, lookup, nil)
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, got.AccountID)
 			assert.Empty(t, *queries, "an account id is sent as is")
@@ -51,7 +57,7 @@ func TestResolveUserAccountID(t *testing.T) {
 func TestResolveUserAccountIDOnLocal(t *testing.T) {
 	lookup, queries := lookupReturning(janeDoe)
 
-	_, err := ResolveUser("accountid:5b10ac8d82e05b22cc7d4ef5", true, lookup, nil)
+	_, err := resolveUser("accountid:5b10ac8d82e05b22cc7d4ef5", true, lookup, nil)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "username")
 	assert.Empty(t, *queries)
@@ -60,7 +66,7 @@ func TestResolveUserAccountIDOnLocal(t *testing.T) {
 func TestResolveUserAccountIDMissing(t *testing.T) {
 	lookup, _ := lookupReturning(janeDoe)
 
-	_, err := ResolveUser("accountid:", false, lookup, nil)
+	_, err := resolveUser("accountid:", false, lookup, nil)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "account id")
 }
@@ -87,7 +93,7 @@ func TestResolveUserMatching(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			lookup, queries := lookupReturning(tc.users...)
 
-			got, err := ResolveUser(tc.input, false, lookup, nil)
+			got, err := resolveUser(tc.input, false, lookup, nil)
 			if tc.wantErr != "" {
 				require.Error(t, err)
 				assert.Contains(t, err.Error(), tc.wantErr)
@@ -104,7 +110,7 @@ func TestResolveUserAmbiguous(t *testing.T) {
 	t.Run("same name on cloud lists account ids", func(t *testing.T) {
 		lookup, _ := lookupReturning(janeDoe2, janeDoe, janeDoerr)
 
-		_, err := ResolveUser("Jane Doe", false, lookup, nil)
+		_, err := resolveUser("Jane Doe", false, lookup, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), `"Jane Doe" matches more than one user`)
 		assert.Contains(t, err.Error(), "  Jane Doe (accountid:5b10a2844c20165700ede21g)")
@@ -115,7 +121,7 @@ func TestResolveUserAmbiguous(t *testing.T) {
 	t.Run("same name on local lists usernames", func(t *testing.T) {
 		lookup, _ := lookupReturning(janeDoe2, janeDoe)
 
-		_, err := ResolveUser("Jane Doe", true, lookup, nil)
+		_, err := resolveUser("Jane Doe", true, lookup, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "(jdoe2)")
 		assert.Contains(t, err.Error(), "(jdoe)")
@@ -125,7 +131,7 @@ func TestResolveUserAmbiguous(t *testing.T) {
 	t.Run("no exact match", func(t *testing.T) {
 		lookup, _ := lookupReturning(janeDoe, janeRoe)
 
-		_, err := ResolveUser("Jane", false, lookup, nil)
+		_, err := resolveUser("Jane", false, lookup, nil)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "Jane Doe")
 		assert.Contains(t, err.Error(), "Jane Roe")
@@ -141,7 +147,7 @@ func TestResolveUserAmbiguous(t *testing.T) {
 			return candidates[1], nil
 		}
 
-		got, err := ResolveUser("Jane", false, lookup, pick)
+		got, err := resolveUser("Jane", false, lookup, pick)
 		require.NoError(t, err)
 		assert.Same(t, janeRoe, got)
 		assert.Equal(t, []*jira.User{janeDoe, janeRoe}, offered)
@@ -154,7 +160,7 @@ func TestResolveUserAmbiguous(t *testing.T) {
 			return nil, nil
 		}
 
-		got, err := ResolveUser("Jane Doe", false, lookup, pick)
+		got, err := resolveUser("Jane Doe", false, lookup, pick)
 		require.NoError(t, err)
 		assert.Same(t, janeDoe, got)
 	})
@@ -163,7 +169,7 @@ func TestResolveUserAmbiguous(t *testing.T) {
 		lookup, _ := lookupReturning(janeDoe, janeRoe)
 		boom := errors.New("boom")
 
-		_, err := ResolveUser("Jane", false, lookup, func(string, []*jira.User) (*jira.User, error) { return nil, boom })
+		_, err := resolveUser("Jane", false, lookup, func(string, []*jira.User) (*jira.User, error) { return nil, boom })
 		assert.ErrorIs(t, err, boom)
 	})
 
@@ -171,7 +177,7 @@ func TestResolveUserAmbiguous(t *testing.T) {
 		lookup, _ := lookupReturning()
 
 		var called bool
-		got, err := ResolveUser("Nobody", false, lookup, func(_ string, c []*jira.User) (*jira.User, error) {
+		got, err := resolveUser("Nobody", false, lookup, func(_ string, c []*jira.User) (*jira.User, error) {
 			called = true
 			assert.Empty(t, c)
 			return janeDoe, nil
@@ -185,8 +191,60 @@ func TestResolveUserAmbiguous(t *testing.T) {
 func TestResolveUserLookupError(t *testing.T) {
 	boom := errors.New("boom")
 
-	_, err := ResolveUser("Jane", false, func(string) ([]*jira.User, error) { return nil, boom }, nil)
+	_, err := resolveUser("Jane", false, func(string) ([]*jira.User, error) { return nil, boom }, nil)
 	require.Error(t, err)
 	assert.ErrorIs(t, err, boom)
 	assert.Contains(t, err.Error(), `"Jane"`)
+}
+
+func TestAssignUser(t *testing.T) {
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+
+	var assigned []string
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/rest/api/3/user/assignable/search":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`[
+				{"accountId": "5b10ac8d82e05b22cc7d4ef5", "displayName": "Jane Doe", "active": true},
+				{"accountId": "5b10a2844c20165700ede21g", "displayName": "Jane Doe", "active": true}
+			]`))
+		case "/rest/api/3/issue/TEST-2/assignee":
+			body, _ := io.ReadAll(r.Body)
+			assigned = append(assigned, string(body))
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			t.Errorf("unexpected request to %s", r.URL.Path)
+		}
+	}))
+	defer server.Close()
+
+	client := jira.NewClient(jira.Config{Server: server.URL}, jira.WithTimeout(3*time.Second))
+
+	t.Run("account id", func(t *testing.T) {
+		assigned = nil
+
+		require.NoError(t, AssignUser(client, "TEST", "TEST-2", "accountid:5b10ac8d82e05b22cc7d4ef5"))
+		assert.JSONEq(t, `{"accountId": "5b10ac8d82e05b22cc7d4ef5"}`, assigned[0])
+	})
+
+	t.Run("ambiguous name assigns nobody", func(t *testing.T) {
+		assigned = nil
+
+		err := AssignUser(client, "TEST", "TEST-2", "Jane Doe")
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "accountid:5b10a2844c20165700ede21g")
+		assert.Empty(t, assigned)
+	})
+}
+
+func TestDistinctLabels(t *testing.T) {
+	name := func(u *jira.User) string { return u.DisplayName }
+	id := func(u *jira.User) string { return u.AccountID }
+
+	got := DistinctLabels([]*jira.User{janeDoe, janeRoe, janeDoe2}, name, id)
+
+	assert.Equal(t, []string{"Jane Doe (5b10ac8d82e05b22cc7d4ef5)", "Jane Roe", "Jane Doe (5b10a2844c20165700ede21g)"}, got)
 }

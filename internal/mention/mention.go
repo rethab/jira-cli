@@ -12,8 +12,8 @@ import (
 // Lookup returns the users that match query.
 type Lookup func(query string) ([]*jira.User, error)
 
-// Pick chooses one of several candidates for a mention. A nil Pick makes an
-// ambiguous mention an error, which is what a non-interactive run needs.
+// Pick chooses one of several candidates for a user reference. A nil Pick makes
+// an ambiguous reference an error, which is what a non-interactive run needs.
 type Pick func(query string, candidates []*jira.User) (*jira.User, error)
 
 // span is a @[query] reference found in the body, from start to end (exclusive).
@@ -79,13 +79,22 @@ func Escape(body string) string {
 	return out.String()
 }
 
+// AccountIDPrefix marks a user given by Cloud account id, as in [~accountid:ID].
+const AccountIDPrefix = "accountid:"
+
+// Handle identifies u unambiguously: accountid:ID on Cloud and the username on
+// Server/Data Center (local).
+func Handle(u *jira.User, local bool) string {
+	if local {
+		return u.Name
+	}
+	return AccountIDPrefix + u.AccountID
+}
+
 // Markup is the Jira markup that mentions u: [~accountid:ID] on Cloud and
 // [~name] on Server/Data Center (local).
 func Markup(u *jira.User, local bool) string {
-	if local {
-		return "[~" + u.Name + "]"
-	}
-	return "[~accountid:" + u.AccountID + "]"
+	return "[~" + Handle(u, local) + "]"
 }
 
 // Label names a user among the candidates of an ambiguous mention.
@@ -110,6 +119,40 @@ func resolve(query string, lookup Lookup, pick Pick) (*jira.User, error) {
 		return nil, fmt.Errorf("looking up mention @[%s]: %w", query, err)
 	}
 
+	one, candidates := Match(query, found)
+
+	switch {
+	case one != nil:
+		return one, nil
+	case len(candidates) == 0:
+		return nil, fmt.Errorf("no user found for mention @[%s]", query)
+	case len(candidates) == 1 && strings.Contains(query, "@"):
+		// Cloud hides most email addresses, so a search by email can't be
+		// confirmed by an exact match. Jira finding a single user is the
+		// best evidence there is. A partial name match is not: @[Jane Doe]
+		// mustn't silently ping Jane Doerr.
+		return candidates[0], nil
+	}
+
+	if pick == nil {
+		return nil, fmt.Errorf("mention @[%s] doesn't match one user exactly, use the email or full name of one of:\n%s", query, Describe(candidates, ID))
+	}
+
+	u, err := pick(query, candidates)
+	if err != nil {
+		return nil, err
+	}
+	if u == nil {
+		return nil, fmt.Errorf("no user chosen for mention @[%s]", query)
+	}
+	return u, nil
+}
+
+// Match returns the one active user in found that query names exactly, by display name, email
+// or username. Without one, candidates are the users to choose from: the exact matches when
+// several share the name, since the users that merely contain it are noise next to them, and
+// every active user otherwise.
+func Match(query string, found []*jira.User) (one *jira.User, candidates []*jira.User) {
 	var active, exact []*jira.User
 	for _, u := range found {
 		if u == nil || !u.Active {
@@ -124,41 +167,17 @@ func resolve(query string, lookup Lookup, pick Pick) (*jira.User, error) {
 	switch {
 	case len(exact) == 1:
 		return exact[0], nil
-	case len(active) == 0:
-		return nil, fmt.Errorf("no user found for mention @[%s]", query)
-	case len(active) == 1 && strings.Contains(query, "@"):
-		// Cloud hides most email addresses, so a search by email can't be
-		// confirmed by an exact match. Jira finding a single user is the
-		// best evidence there is. A partial name match is not: @[Jane Doe]
-		// mustn't silently ping Jane Doerr.
-		return active[0], nil
+	case len(exact) > 1:
+		return nil, exact
 	}
-
-	// Several users share the exact name, so the ones that merely contain it
-	// are noise.
-	candidates := active
-	if len(exact) > 1 {
-		candidates = exact
-	}
-
-	if pick == nil {
-		return nil, fmt.Errorf("mention @[%s] doesn't match one user exactly, use the email or full name of one of:\n%s", query, describe(candidates))
-	}
-
-	u, err := pick(query, candidates)
-	if err != nil {
-		return nil, err
-	}
-	if u == nil {
-		return nil, fmt.Errorf("no user chosen for mention @[%s]", query)
-	}
-	return u, nil
+	return nil, active
 }
 
-func describe(users []*jira.User) string {
+// Describe lists users one per line, each labelled and followed by id(u) to tell them apart.
+func Describe(users []*jira.User, id func(*jira.User) string) string {
 	lines := make([]string, 0, len(users))
 	for _, u := range users {
-		lines = append(lines, fmt.Sprintf("  %s (%s)", Label(u), ID(u)))
+		lines = append(lines, fmt.Sprintf("  %s (%s)", Label(u), id(u)))
 	}
 	return strings.Join(lines, "\n")
 }
