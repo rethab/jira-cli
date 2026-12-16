@@ -1,7 +1,6 @@
 package jira
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -85,7 +84,7 @@ func (c *Client) CreateV2(req *CreateRequest) (*CreateResponse, error) {
 func (c *Client) create(req *CreateRequest, ver string) (*CreateResponse, error) {
 	data := c.getRequestData(req)
 
-	body, err := marshalUnescaped(&data)
+	body, err := json.Marshal(&data)
 	if err != nil {
 		return nil, err
 	}
@@ -230,9 +229,7 @@ func (c *Client) description(body any) any {
 		return c.ToJiraMD(v)
 	case WikiMarkup:
 		return string(v)
-	case *adf.ADF:
-		return v
-	case json.RawMessage:
+	case *adf.ADF, json.RawMessage:
 		return v
 	}
 	return nil
@@ -394,29 +391,9 @@ func (cfm *createFieldsMarshaler) MarshalJSON() ([]byte, error) {
 		delete(dm, "name")
 	}
 
-	// The round trip above would reformat numbers, and adf.ADF models only part of what Jira accepts, so a
-	// raw document has to be put back as it was given.
-	if raw, ok := cfm.M.Description.(json.RawMessage); ok {
-		dm["description"] = raw
-	}
-
 	for key, val := range cfm.M.customFields {
 		dm[key] = val
 	}
 
-	return marshalUnescaped(dm)
-}
-
-// marshalUnescaped is json.Marshal without the escaping of <, > and &, which json.Marshal also applies to
-// a json.RawMessage and so would alter a raw ADF document that contains them.
-func marshalUnescaped(v any) ([]byte, error) {
-	var buf bytes.Buffer
-
-	enc := json.NewEncoder(&buf)
-	enc.SetEscapeHTML(false)
-	if err := enc.Encode(v); err != nil {
-		return nil, err
-	}
-
-	return bytes.TrimSuffix(buf.Bytes(), []byte("\n")), nil
+	return json.Marshal(dm)
 }
