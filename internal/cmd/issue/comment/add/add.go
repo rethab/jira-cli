@@ -27,7 +27,11 @@ when it can't ask. Text in code and Markdown links is left alone.
 With --reply-to, the new comment mentions the author of another comment and quotes
 the start of it. This is a new top-level comment, not a threaded reply, because
 Jira's REST API has no parent comment field. The reply keeps the visibility of the
-comment it answers, so an internal comment is never answered in public.`
+comment it answers, so an internal comment is never answered in public, unless
+--visibility-role or --visibility-group is given.
+
+Use --visibility-role or --visibility-group to restrict the comment to the members of a
+project role or a group. The two can't be combined, and either can be used with --internal.`
 	examples = `$ jira issue comment add
 
 # Pass required parameters to skip prompt 
@@ -55,6 +59,10 @@ $ jira issue comment add ISSUE-1 "@[Jane Doe] can you take a look?"
 # Mention and quote the comment with the id 10042 (see 'jira issue comment list')
 $ jira issue comment add ISSUE-1 "Thanks, fixed" --reply-to 10042
 
+# Restrict the comment to a project role, or to a group
+$ jira issue comment add ISSUE-1 "Only for developers" --visibility-role Developers
+$ jira issue comment add ISSUE-1 "Only for admins" --visibility-group jira-administrators
+
 # Keep the id of the new comment to update it later
 $ id=$(jira issue comment add ISSUE-1 "Plan v1" --no-input | sed -n 's/.*(ID: \([0-9]*\)).*/\1/p')
 $ jira issue comment update ISSUE-1 "$id" "Plan v2" --no-input`
@@ -79,12 +87,25 @@ func NewCmdCommentAdd() *cobra.Command {
 	cmd.Flags().Bool("no-input", false, "Disable prompt for non-required fields")
 	cmd.Flags().Bool("internal", false, "Make comment internal")
 	cmd.Flags().String("reply-to", "", "Id of a comment to mention the author of and quote; not a threaded reply")
+	cmd.Flags().String("visibility-role", "", "Restrict the comment to members of this project role")
+	cmd.Flags().String("visibility-group", "", "Restrict the comment to members of this group")
 
 	return &cmd
 }
 
 func add(cmd *cobra.Command, args []string) {
 	params := parseArgsAndFlags(args, cmd.Flags())
+
+	// Checked before anything is asked or sent, so bad input posts nothing.
+	visibility, err := visibilityFlags{
+		role:     cmd.Flags().Lookup("visibility-role").Value.String(),
+		group:    cmd.Flags().Lookup("visibility-group").Value.String(),
+		roleSet:  cmd.Flags().Changed("visibility-role"),
+		groupSet: cmd.Flags().Changed("visibility-group"),
+	}.visibility()
+	cmdutil.ExitIfError(err)
+	params.visibility = visibility
+
 	client := api.DefaultClient(params.debug)
 	ac := addCmd{
 		client:    client,
@@ -227,8 +248,8 @@ func (ac *addCmd) setIssueKey() error {
 }
 
 // setReply fetches the comment that is being answered and prepares the prefix of
-// the reply. The reply inherits the visibility of the original, because a reply
-// that is more public than what it quotes would leak it.
+// the reply. Unless one was asked for, the reply inherits the visibility of the
+// original, because a reply that is more public than what it quotes would leak it.
 func (ac *addCmd) setReply() {
 	original, err := func() (*jira.Comment, error) {
 		s := cmdutil.Info("Fetching comment")
@@ -245,9 +266,11 @@ func (ac *addCmd) setReply() {
 		ac.params.internal = true
 		cmdutil.Warn("Comment %s is internal, so the reply is internal too", ac.params.replyTo)
 	}
-	if v := original.Visibility; v != nil {
-		ac.params.visibility = v
-		cmdutil.Warn("Comment %s is restricted to %s %q, so the reply is too", ac.params.replyTo, v.Type, v.Value)
+
+	visibility, warning := replyVisibility(ac.params.replyTo, ac.params.visibility, original.Visibility)
+	ac.params.visibility = visibility
+	if warning != "" {
+		cmdutil.Warn("%s", warning)
 	}
 }
 

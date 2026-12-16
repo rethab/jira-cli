@@ -902,3 +902,30 @@ func TestAddIssueCommentWithVisibility(t *testing.T) {
 	_, err := client.AddIssueComment("TEST-1", "reply", true, &CommentVisibility{Type: "role", Value: "Developers", Identifier: "10002"})
 	assert.NoError(t, err)
 }
+
+func TestAddIssueCommentWithGroupVisibility(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, http.MethodPost, r.Method)
+		assert.Equal(t, "/rest/api/2/issue/TEST-1/comment", r.URL.Path)
+
+		actualBody := new(strings.Builder)
+		_, _ = io.Copy(actualBody, r.Body)
+
+		// Server/Data Center rejects an identifier key, so it must be left out when empty.
+		assert.JSONEq(t,
+			`{"body":"note","visibility":{"type":"group","value":"jira-administrators"},"properties":[{"key":"sd.public.comment","value":{"internal":false}}]}`,
+			actualBody.String(),
+		)
+
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(201)
+		_, _ = w.Write([]byte(`{"id":"10043"}`))
+	}))
+	defer server.Close()
+
+	client := NewClient(Config{Server: server.URL}, WithTimeout(3*time.Second))
+
+	comment, err := client.AddIssueComment("TEST-1", "note", false, &CommentVisibility{Type: "group", Value: "jira-administrators"})
+	assert.NoError(t, err)
+	assert.Equal(t, "10043", comment.ID)
+}

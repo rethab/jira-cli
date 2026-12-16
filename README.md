@@ -66,6 +66,7 @@ PR asking for it.
   and in `-r`: assign without a prompt, and fail with the matching users' ids when a name is ambiguous.
 - `jira issue transitions --fields`: list the fields each transition's screen asks for.
 - `jira issue move --path [--yes]`: find and take the transitions to a status several steps away.
+- `jira issue comment add --visibility-role|--visibility-group`: restrict a comment to a project role or group. [#994]
 - `jira issue view --description`: print only the summary and description. [#933]
 - `jira issue list --plain --columns`: print only the requested columns, without forcing `KEY`. [#747]
 - `jira sprint list --board`: list sprints of another board. [#847]
@@ -102,6 +103,7 @@ The fork also fixes a number of open upstream bugs; see the [commit history](htt
 [#949]: https://github.com/ankitpokhrel/jira-cli/issues/949
 [#975]: https://github.com/ankitpokhrel/jira-cli/issues/975
 [#986]: https://github.com/ankitpokhrel/jira-cli/pull/986
+[#994]: https://github.com/ankitpokhrel/jira-cli/issues/994
 [#1002]: https://github.com/ankitpokhrel/jira-cli/issues/1002
 [#1005]: https://github.com/ankitpokhrel/jira-cli/issues/1005
 [#1006]: https://github.com/ankitpokhrel/jira-cli/issues/1006
@@ -906,12 +908,21 @@ $ jira issue comment add ISSUE-1 "@[Jane Doe] can you take a look?"
 
 # Mention and quote the comment with the id 10042
 $ jira issue comment add ISSUE-1 "Thanks, fixed" --reply-to 10042
+
+# Restrict the comment to a project role, or to a group
+$ jira issue comment add ISSUE-1 "My comment body" --visibility-role Developers
+$ jira issue comment add ISSUE-1 "My comment body" --visibility-group jira-administrators
 ```
+
+`--visibility-role` and `--visibility-group` restrict the comment to the members of that project role or group, as in
+the Jira UI. They can't be combined with each other, but can be combined with `--internal`.
 
 `--reply-to` posts a new top-level comment that starts with a mention of the author of the original comment and a short
 quote of it. Mentions inside the quote are shown as plain names, so only the author is notified. It is not a threaded
 reply: Jira's REST API has no parent comment field. The reply keeps the visibility of
 the comment it answers, so an internal comment, or one restricted to a group or role, is not answered in public.
+If `--visibility-role` or `--visibility-group` is given, that restriction is used instead and a warning names the
+original's.
 
 > [!NOTE]
 > For the comment body, the positional argument always takes precedence over the `--template` flag if both of them are passed. In the
