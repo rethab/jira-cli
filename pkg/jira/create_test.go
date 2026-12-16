@@ -255,6 +255,110 @@ func TestCreateEpicNextGen(t *testing.T) {
 	assertUnexpectedResponse(t, err)
 }
 
+func TestCreateParentWithoutEpicLink(t *testing.T) {
+	expectedBody := `{"update":{},"fields":{"project":{"key":"TEST"},"issuetype":{"name":"Story"},` +
+		`"parent":{"key":"TEST-123"},"summary":"Test story","description":"Test description"}}`
+
+	tests := []struct {
+		name             string
+		installationType string
+	}{
+		{name: "unset installation", installationType: ""},
+		{name: "cloud", installationType: InstallationTypeCloud},
+		{name: "local", installationType: InstallationTypeLocal},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			testServer := createTestServer{code: 201}
+			server := testServer.serve(t, expectedBody)
+			defer server.Close()
+
+			client := NewClient(Config{Server: server.URL}, WithTimeout(3*time.Second))
+			requestData := CreateRequest{
+				Project:        "TEST",
+				IssueType:      "Story",
+				Summary:        "Test story",
+				Body:           "Test description",
+				ParentIssueKey: "TEST-123",
+			}
+			requestData.ForProjectType(ProjectTypeClassic)
+			requestData.ForInstallationType(tc.installationType)
+
+			actual, err := client.CreateV2(&requestData)
+			assert.NoError(t, err)
+			assert.Equal(t, &CreateResponse{ID: "10057", Key: "TEST-3"}, actual)
+		})
+	}
+}
+
+func TestCreateParentWithEpicLink(t *testing.T) {
+	expectedBody := `{"update":{},"fields":{"project":{"key":"TEST"},"issuetype":{"name":"Story"},` +
+		`"customfield_10001":"TEST-123","summary":"Test story","description":"Test description"}}`
+	testServer := createTestServer{code: 201}
+	server := testServer.serve(t, expectedBody)
+	defer server.Close()
+
+	client := NewClient(Config{Server: server.URL}, WithTimeout(3*time.Second))
+	requestData := CreateRequest{
+		Project:        "TEST",
+		IssueType:      "Story",
+		Summary:        "Test story",
+		Body:           "Test description",
+		ParentIssueKey: "TEST-123",
+		EpicField:      "customfield_10001",
+	}
+	requestData.ForProjectType(ProjectTypeClassic)
+
+	actual, err := client.CreateV2(&requestData)
+	assert.NoError(t, err)
+	assert.Equal(t, &CreateResponse{ID: "10057", Key: "TEST-3"}, actual)
+}
+
+func TestCreateParentCustomSubtaskTypeWithoutHandle(t *testing.T) {
+	expectedBody := `{"update":{},"fields":{"project":{"key":"TEST"},"issuetype":{"name":"Subtask"},` +
+		`"parent":{"key":"TEST-123"},"summary":"Test sub-task","description":"Test description"}}`
+	testServer := createTestServer{code: 201}
+	server := testServer.serve(t, expectedBody)
+	defer server.Close()
+
+	client := NewClient(Config{Server: server.URL}, WithTimeout(3*time.Second))
+	requestData := CreateRequest{
+		Project:        "TEST",
+		IssueType:      "Subtask",
+		Summary:        "Test sub-task",
+		Body:           "Test description",
+		ParentIssueKey: "TEST-123",
+	}
+	requestData.ForProjectType(ProjectTypeClassic)
+
+	actual, err := client.CreateV2(&requestData)
+	assert.NoError(t, err)
+	assert.Equal(t, &CreateResponse{ID: "10057", Key: "TEST-3"}, actual)
+}
+
+func TestCreateEpicNameWithoutEpicNameField(t *testing.T) {
+	expectedBody := `{"update":{},"fields":{"project":{"key":"TEST"},"issuetype":{"name":"Epic"},` +
+		`"summary":"Test epic","description":"Test description"}}`
+	testServer := createTestServer{code: 201}
+	server := testServer.serve(t, expectedBody)
+	defer server.Close()
+
+	client := NewClient(Config{Server: server.URL}, WithTimeout(3*time.Second))
+	requestData := CreateRequest{
+		Project:   "TEST",
+		IssueType: "Epic",
+		Name:      "CLI",
+		Summary:   "Test epic",
+		Body:      "Test description",
+	}
+	requestData.ForProjectType(ProjectTypeClassic)
+
+	actual, err := client.CreateV2(&requestData)
+	assert.NoError(t, err)
+	assert.Equal(t, &CreateResponse{ID: "10057", Key: "TEST-3"}, actual)
+}
+
 func TestCreateOptionCustomField(t *testing.T) {
 	reason := IssueTypeField{Name: "Reason", Key: "customfield_12345"}
 	reason.Schema.DataType = customFieldFormatOption
