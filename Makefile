@@ -4,7 +4,7 @@
 # Tool version #
 ################
 
-GOLANGCI_LINT_VERSION ?= v2.12.2
+GOLANGCI_LINT_VERSION ?= v2.16.0
 # Installed into the repository's own bin/ (gitignored), not GOPATH/bin:
 # enforcing the pin there would silently downgrade a golangci-lint the
 # developer keeps for other projects.

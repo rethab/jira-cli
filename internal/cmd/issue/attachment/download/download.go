@@ -90,7 +90,7 @@ func download(cmd *cobra.Command, args []string) {
 
 	names := targetNames(selected)
 
-	cmdutil.ExitIfError(os.MkdirAll(dir, dirPerm))
+	cmdutil.ExitIfError(os.MkdirAll(dir, dirPerm)) //nolint:gosec // Downloads are ordinary user files, readable like anything curl -O saves.
 
 	if !overwrite {
 		var existing []string
@@ -126,7 +126,7 @@ func download(cmd *cobra.Command, args []string) {
 // the existence check isn't replaced either.
 func save(client *jira.Client, a jira.Attachment, target string, overwrite bool) error {
 	if !overwrite {
-		f, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, filePerm)
+		f, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, filePerm) //nolint:gosec // Downloads are ordinary user files, readable like anything curl -O saves.
 		if err != nil {
 			return err
 		}
@@ -154,7 +154,7 @@ func saveViaTemp(client *jira.Client, a jira.Attachment, target string) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	if err := os.Chmod(tmp.Name(), filePerm); err != nil {
+	if err := os.Chmod(tmp.Name(), filePerm); err != nil { //nolint:gosec // Downloads are ordinary user files, readable like anything curl -O saves.
 		return err
 	}
 	return os.Rename(tmp.Name(), target)

@@ -31,7 +31,7 @@ func TestSave(t *testing.T) {
 	setup := func(t *testing.T) (string, string) {
 		dir := t.TempDir()
 		target := filepath.Join(dir, "a.txt")
-		require.NoError(t, os.WriteFile(target, []byte("old"), filePerm))
+		require.NoError(t, os.WriteFile(target, []byte("old"), 0o600))
 		return dir, target
 	}
 	assertOnly := func(t *testing.T, dir, target, content string) {
