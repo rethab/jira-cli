@@ -391,6 +391,12 @@ func (cfm *createFieldsMarshaler) MarshalJSON() ([]byte, error) {
 		delete(dm, "name")
 	}
 
+	// The round trip above turns numbers into float64, which rounds large integers and rejects ones out of
+	// range, so a raw document has to be put back as it was given.
+	if raw, ok := cfm.M.Description.(json.RawMessage); ok {
+		dm["description"] = raw
+	}
+
 	for key, val := range cfm.M.customFields {
 		dm[key] = val
 	}

@@ -100,7 +100,8 @@ func create(cmd *cobra.Command, _ []string) {
 	bodyFormat, adfBody := parseBodyFlags(cmd)
 	local := installation == jira.InstallationTypeLocal
 	cmdutil.ExitIfError(checkBodyFlags(
-		bodyFormat, cmd.Flags().Changed(flagBodyFormat), adfBody, params.Body, params.Template, local,
+		bodyFormat, cmd.Flags().Changed(flagBodyFormat), adfBody, cmd.Flags().Changed(flagADFBody),
+		params.Body, params.Template, local,
 	))
 
 	var adfDoc json.RawMessage
@@ -144,8 +145,15 @@ func create(cmd *cobra.Command, _ []string) {
 
 	params.Reporter = cmdcommon.GetRelevantUser(client, project, params.Reporter)
 	params.Assignee = cmdcommon.GetRelevantAssignee(client, project, params.Assignee)
-	if adfDoc == nil {
-		params.Body = cmdcommon.ResolveMentions(client, "", project, params.Body, params.NoInput)
+	resolveMentions := func(body string) string {
+		return cmdcommon.ResolveMentions(client, "", project, body, params.NoInput)
+	}
+	switch {
+	case adfDoc != nil:
+	case bodyFormat == bodyFormatWiki:
+		params.Body = resolveOutsideWikiCode(params.Body, resolveMentions)
+	default:
+		params.Body = resolveMentions(params.Body)
 	}
 
 	issue, err := func() (*jira.CreateResponse, error) {

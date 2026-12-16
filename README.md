@@ -487,7 +487,8 @@ $ echo "Description from stdin" | jira issue create -s"Summary" -tTask
 The description is always read as Markdown and converted to Jira wiki markup, so text that is already wiki markup
 can come out altered (`*bold*` becomes italic, `# item` a heading, and the contents of `{code}` blocks are escaped).
 To keep it as it is, pass `--body-format wiki`. The text of `--body`, `--template`, standard input or the editor is
-then sent unchanged, on Jira Cloud and Server/Data Center. `@[Name]` mentions are still resolved.
+then sent unchanged, on Jira Cloud and Server/Data Center. `@[Name]` mentions are still resolved, except inside
+`{code}` and `{noformat}` blocks.
 
 ```sh
 $ jira issue create -tTask -s"From template" --template ./task.wiki --body-format wiki --no-input

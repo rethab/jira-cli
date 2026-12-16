@@ -466,3 +466,23 @@ func TestCreateADFBodyRaw(t *testing.T) {
 	_, err = client.Create(&requestData)
 	assertUnexpectedResponse(t, err)
 }
+
+func TestCreateADFBodyKeepsNumbers(t *testing.T) {
+	doc := `{"type":"doc","version":1,"content":[{"type":"extension","attrs":{"parameters":{"id":12345678901234567891}}}]}`
+
+	var raw string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		raw = string(b)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(201)
+		_, _ = w.Write([]byte(`{"id":"1","key":"TEST-1"}`))
+	}))
+	defer server.Close()
+
+	client := NewClient(Config{Server: server.URL}, WithTimeout(3*time.Second))
+
+	_, err := client.Create(&CreateRequest{Project: "TEST", IssueType: "Task", Summary: "Test", Body: json.RawMessage(doc)})
+	assert.NoError(t, err)
+	assert.Contains(t, raw, "12345678901234567891")
+}
