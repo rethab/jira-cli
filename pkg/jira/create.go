@@ -28,6 +28,10 @@ type CreateRequest struct {
 	IssueType string
 	// ParentIssueKey is required when creating a sub-task for classic project.
 	// This can also be used to attach epic for next-gen project.
+	// For other issue types in classic projects it goes into the Epic Link
+	// custom field (EpicField) when that is set. Without EpicField it is sent
+	// as the standard parent field, as the key would otherwise be dropped
+	// silently; Jira Cloud accepts it and Server/DC rejects it loudly.
 	ParentIssueKey string
 	Summary        string
 	// Body is the description: a string (Markdown, converted to wiki markup), WikiMarkup (v2, sent as is),
@@ -154,7 +158,11 @@ func (c *Client) getRequestData(req *CreateRequest) *createRequest {
 			subtaskField = req.SubtaskField
 		}
 
-		if req.projectType == ProjectTypeNextGen || strings.EqualFold(data.Fields.M.IssueType.Name, subtaskField) {
+		useParent := req.projectType == ProjectTypeNextGen ||
+			strings.EqualFold(data.Fields.M.IssueType.Name, subtaskField) ||
+			req.EpicField == ""
+
+		if useParent {
 			data.Fields.M.Parent = &struct {
 				Key string `json:"key"`
 			}{Key: req.ParentIssueKey}

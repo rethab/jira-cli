@@ -423,7 +423,8 @@ $ jira issue create -tBug -s"New Bug" -yHigh -lbug -lurgent -b"Bug description" 
 `-a/--assignee` and `-r/--reporter` also accept `accountid:ID` on Jira Cloud.
 
 To attach epic to an issue on creation, you can use `-P/--parent` field. We call it parent because the semantics of epic
-has been changed in `next-gen` project.
+has been changed in `next-gen` project. If `epic.link` isn't set in the config, the key is sent as Jira's `parent` field
+instead, which Jira Cloud accepts for epics in company-managed projects; Jira Server/Data Center needs `epic.link`.
 
 ```sh
 # Create an issue of type Story and attach it to epic with key EPIC-42
