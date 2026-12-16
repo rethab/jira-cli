@@ -214,6 +214,14 @@ func TestToADF(t *testing.T) {
 			want: doc(para(text("config___file___v1", link("https://example.com/x")))),
 		},
 		{name: "triple intraword underscores", in: "a___b___c", want: doc(para(text("a___b___c")))},
+		{
+			name: "underscore emphasis",
+			in:   "__bold__ and _em_ and foo __bold__ bar",
+			want: doc(para(text("bold", mark("strong")) + "," + text(" and ") + "," +
+				text("em", mark("em")) + "," + text(" and foo ") + "," +
+				text("bold", mark("strong")) + "," + text(" bar"))),
+		},
+		{name: "combining mark before underscores", in: "e\u0301__xe\u0301__y", want: doc(para(text("e\u0301__xe\u0301__y")))},
 		{name: "double intraword underscores", in: "my__init__.py", want: doc(para(text("my__init__.py")))},
 		{
 			name: "single intraword underscores",

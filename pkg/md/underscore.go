@@ -46,8 +46,11 @@ func protectIntrawordUnderscores(markdown, token string) string {
 	return out.String()
 }
 
+// isWordRune counts combining marks as part of a word, so that "é" written as
+// "e" followed by U+0301 is a letter on both sides of its underscores, as in
+// CommonMark.
 func isWordRune(r rune) bool {
-	return unicode.IsLetter(r) || unicode.IsDigit(r)
+	return unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.IsMark(r)
 }
 
 // restoreUnderscores puts the underscores back into every node field that can

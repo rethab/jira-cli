@@ -65,6 +65,7 @@ func TestToJiraMDKeepsIntrawordUnderscoresLiteral(t *testing.T) {
 			expected: `snake\_case\_ and foo\_bar\_ baz`,
 		},
 		{name: "non-ASCII letters and digits", input: "ö__ä__ü 1__2__3", expected: `ö\_\_ä\_\_ü 1\_\_2\_\_3`},
+		{name: "combining mark", input: "e\u0301__xe\u0301__y", expected: "e\u0301\\_\\_xe\u0301\\_\\_y"},
 		{
 			name:     "table cells",
 			input:    "| a__b__c | d |\n| --- | --- |\n| x__y__z | 1 |",
