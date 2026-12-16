@@ -174,7 +174,10 @@ func appendWiki(existing, added string) string {
 		return existing
 	}
 
-	lastLine := existing[strings.LastIndex(existing, "\n")+1:]
+	lastLine := existing
+	if _, after, found := strings.CutLast(existing, "\n"); found {
+		lastLine = after
+	}
 	firstLine, _, _ := strings.Cut(added, "\n")
 
 	if kind := lineKind(lastLine); kind != wikiOther && kind == lineKind(firstLine) {

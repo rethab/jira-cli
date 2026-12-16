@@ -67,7 +67,7 @@ func quoteSource(body any) string {
 // replyQuote turns the start of a Markdown body into a block quote.
 func replyQuote(markdown string) string {
 	var lines []string
-	for _, line := range strings.Split(markdown, "\n") {
+	for line := range strings.SplitSeq(markdown, "\n") {
 		line = strings.TrimSpace(line)
 		// A fence or macro would swallow the reply that follows if the quote
 		// ends before the code or panel does.
@@ -113,18 +113,16 @@ func replyQuote(markdown string) string {
 // would otherwise be submitted as escaped brackets instead of pinging or
 // linking anything.
 func beforeOpenLink(s string) string {
-	i := strings.LastIndex(s, "[")
-	if i < 0 {
+	before, rest, found := strings.CutLast(s, "[")
+	if !found {
 		return s
 	}
-	rest := s[i:]
-	if closing := strings.Index(rest, "]"); closing >= 0 {
-		target := rest[closing+1:]
+	if _, target, ok := strings.Cut(rest, "]"); ok {
 		if !strings.HasPrefix(target, "(") || strings.Contains(target, ")") {
 			return s
 		}
 	}
-	return strings.TrimRight(s[:i], " ")
+	return strings.TrimRight(before, " ")
 }
 
 // quoteLine keeps a literal @[...] in the quoted text from being resolved as a

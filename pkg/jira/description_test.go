@@ -157,7 +157,7 @@ func TestSetIssueDescription(t *testing.T) {
 		DocType: "doc",
 		Content: []*adf.Node{
 			{NodeType: adf.NodeParagraph, Content: []*adf.Node{
-				{NodeType: adf.ChildNodeText, NodeValue: adf.NodeValue{Text: "hi"}},
+				{NodeType: adf.ChildNodeText, Text: "hi"},
 			}},
 		},
 	}

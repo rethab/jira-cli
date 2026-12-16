@@ -42,7 +42,7 @@ func TestMediaIDs(t *testing.T) {
 
 	t.Run("no media", func(t *testing.T) {
 		plain := &ADF{Version: 1, DocType: "doc", Content: []*Node{
-			{NodeType: NodeParagraph, Content: []*Node{{NodeType: ChildNodeText, NodeValue: NodeValue{Text: "hi"}}}},
+			{NodeType: NodeParagraph, Content: []*Node{{NodeType: ChildNodeText, Text: "hi"}}},
 		}}
 		assert.Empty(t, plain.MediaIDs())
 	})

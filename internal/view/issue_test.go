@@ -34,7 +34,7 @@ func TestIssueDetailsRenderInPlainView(t *testing.T) {
 					{
 						NodeType: "paragraph",
 						Content: []*adf.Node{
-							{NodeType: "text", NodeValue: adf.NodeValue{Text: "Test description"}},
+							{NodeType: "text", Text: "Test description"},
 						},
 					},
 				},
@@ -427,7 +427,7 @@ func adfBody(text string) *adf.ADF {
 			{
 				NodeType: "paragraph",
 				Content: []*adf.Node{
-					{NodeType: "text", NodeValue: adf.NodeValue{Text: text + " for <Person A> & co"}},
+					{NodeType: "text", Text: text + " for <Person A> & co"},
 					{NodeType: "inlineCard", Attributes: map[string]any{"url": "https://test.local/browse/TEST-9"}},
 				},
 			},
@@ -440,7 +440,7 @@ func adfBody(text string) *adf.ADF {
 							{
 								NodeType: "paragraph",
 								Content: []*adf.Node{
-									{NodeType: "text", NodeValue: adf.NodeValue{Text: "list item"}},
+									{NodeType: "text", Text: "list item"},
 								},
 							},
 						},
@@ -450,7 +450,7 @@ func adfBody(text string) *adf.ADF {
 			{
 				NodeType: "codeBlock",
 				Content: []*adf.Node{
-					{NodeType: "text", NodeValue: adf.NodeValue{Text: "if (a<b && b>c) {}"}},
+					{NodeType: "text", Text: "if (a<b && b>c) {}"},
 				},
 			},
 		},
@@ -530,7 +530,7 @@ func TestPlainIssueViewLongTableLinkLeaksEllipsis(t *testing.T) {
 			Content: []*adf.Node{
 				{
 					NodeType: "paragraph",
-					Content:  []*adf.Node{{NodeType: "text", NodeValue: adf.NodeValue{Text: text, Marks: marks}}},
+					Content:  []*adf.Node{{NodeType: "text", Text: text, Marks: marks}},
 				},
 			},
 		}
@@ -597,7 +597,7 @@ func TestIssueDescription(t *testing.T) {
 							{
 								NodeType: "paragraph",
 								Content: []*adf.Node{
-									{NodeType: "text", NodeValue: adf.NodeValue{Text: "Test description"}},
+									{NodeType: "text", Text: "Test description"},
 								},
 							},
 						},
