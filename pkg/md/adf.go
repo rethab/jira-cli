@@ -23,22 +23,9 @@ func ToADF(markdown string, opts ...Option) *adf.ADF {
 		opt(&o)
 	}
 
-	// blackfriday ignores NoIntraEmphasis for "__" and "___", see underscore.go.
-	unonce := placeholderNonce()
-	markdown = protectIntrawordUnderscores(markdown, unonce)
-
 	// Account IDs may contain characters CommonMark treats as emphasis, so
-	// mentions are swapped out before parsing, as ToJiraMD does.
-	nonce := placeholderNonce()
-	var mentions []string
-	protected := mentionPattern.ReplaceAllStringFunc(markdown, func(mention string) string {
-		mentions = append(mentions, mention)
-		return placeholder(nonce, len(mentions)-1)
-	})
-
-	ast := bf.New(bf.WithExtensions(bf.CommonExtensions)).Parse([]byte(protected))
-	splitTrailingPunctuation(ast, []byte(protected))
-	restoreUnderscores(ast, unonce)
+	// parse swaps mentions out, as it does for ToJiraMD.
+	ast, nonce, mentions := parse(markdown)
 
 	b := &adfBuilder{
 		options:  o,

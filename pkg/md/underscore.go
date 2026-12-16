@@ -12,21 +12,10 @@ import (
 // protectIntrawordUnderscores replaces every underscore in a run that has a
 // letter or digit on both sides with token. CommonMark never lets such a run
 // open or close emphasis, but blackfriday v2.1.0 does for "__" and "___", and
-// for a single "_" that opens inside a word. Runs inside Jira mentions are
-// left alone because mentions are protected separately.
+// for a single "_" that opens inside a word.
 func protectIntrawordUnderscores(markdown, token string) string {
 	if !strings.Contains(markdown, "_") {
 		return markdown
-	}
-
-	mentions := mentionPattern.FindAllStringIndex(markdown, -1)
-	inMention := func(i int) bool {
-		for _, m := range mentions {
-			if i >= m[0] && i < m[1] {
-				return true
-			}
-		}
-		return false
 	}
 
 	var out strings.Builder
@@ -41,14 +30,16 @@ func protectIntrawordUnderscores(markdown, token string) string {
 		for end < len(markdown) && markdown[end] == '_' {
 			end++
 		}
-		run := markdown[i:end]
 
+		// At either end of the input the decoded rune is utf8.RuneError,
+		// which is not a word rune.
 		before, _ := utf8.DecodeLastRuneInString(markdown[:i])
 		after, _ := utf8.DecodeRuneInString(markdown[end:])
-		if i > 0 && end < len(markdown) && isWordRune(before) && isWordRune(after) && !inMention(i) {
-			run = strings.Repeat(token, end-i)
+		if isWordRune(before) && isWordRune(after) {
+			out.WriteString(strings.Repeat(token, end-i))
+		} else {
+			out.WriteString(markdown[i:end])
 		}
-		out.WriteString(run)
 		i = end
 	}
 
@@ -59,18 +50,25 @@ func isWordRune(r rune) bool {
 	return unicode.IsLetter(r) || unicode.IsDigit(r)
 }
 
-// restoreUnderscores puts the underscores back into every node field the
-// renderers read.
+// restoreUnderscores puts the underscores back into every node field that can
+// hold the token.
 func restoreUnderscores(ast *bf.Node, token string) {
 	t, u := []byte(token), []byte("_")
+	// bytes.ReplaceAll copies even when there is nothing to replace.
+	restore := func(b []byte) []byte {
+		if !bytes.Contains(b, t) {
+			return b
+		}
+		return bytes.ReplaceAll(b, t, u)
+	}
 	ast.Walk(func(n *bf.Node, entering bool) bf.WalkStatus {
 		if !entering {
 			return bf.GoToNext
 		}
-		n.Literal = bytes.ReplaceAll(n.Literal, t, u)
-		n.Destination = bytes.ReplaceAll(n.Destination, t, u)
-		n.Title = bytes.ReplaceAll(n.Title, t, u)
-		n.Info = bytes.ReplaceAll(n.Info, t, u)
+		n.Literal = restore(n.Literal)
+		n.Destination = restore(n.Destination)
+		n.Title = restore(n.Title)
+		n.Info = restore(n.Info)
 		n.HeadingID = strings.ReplaceAll(n.HeadingID, token, "_")
 		return bf.GoToNext
 	})

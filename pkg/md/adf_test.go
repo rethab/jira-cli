@@ -237,6 +237,11 @@ func TestToADF(t *testing.T) {
 			want: doc(para(text("https://example.com/a__b__c", link("https://example.com/a__b__c")) + "," + text("."))),
 		},
 		{
+			name: "underscores inside a mention",
+			in:   "[~accountid:abc__def__1] a__b",
+			want: doc(para(`{"type":"mention","attrs":{"id":"abc__def__1"}}` + "," + text(" a__b"))),
+		},
+		{
 			name: "underscores next to a mention",
 			in:   "[~accountid:5b10a2844c20165700ede21g] a__b",
 			want: doc(para(`{"type":"mention","attrs":{"id":"5b10a2844c20165700ede21g"}}` + "," + text(" a__b"))),
