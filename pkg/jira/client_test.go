@@ -419,11 +419,18 @@ func TestTLSHandshakeTimeout(t *testing.T) {
 }
 
 func TestResponseTimeoutDoesNotLimitBody(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	const responseTimeout = 500 * time.Millisecond
+
+	release := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(200)
 		w.(http.Flusher).Flush()
-		time.Sleep(400 * time.Millisecond)
+		select {
+		case <-release:
+		case <-r.Context().Done():
+			return
+		}
 		_, _ = w.Write([]byte(`{"ok":true}`))
 	}))
 	defer server.Close()
@@ -431,12 +438,17 @@ func TestResponseTimeoutDoesNotLimitBody(t *testing.T) {
 	client := NewClient(
 		Config{Server: server.URL},
 		WithTimeout(3*time.Second),
-		WithResponseTimeout(100*time.Millisecond),
+		WithResponseTimeout(responseTimeout),
 	)
 
 	resp, err := client.Get(context.Background(), "/myself", nil)
 	require.NoError(t, err)
 	defer func() { _ = resp.Body.Close() }()
+
+	// Holding the body back past the limit only passes if the limit stopped
+	// counting once the headers arrived.
+	time.Sleep(responseTimeout + 100*time.Millisecond)
+	close(release)
 
 	body, err := io.ReadAll(resp.Body)
 	require.NoError(t, err)
