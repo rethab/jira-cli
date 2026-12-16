@@ -81,6 +81,7 @@ PR asking for it.
 
 - `@[Name]` in issue, epic, and comment bodies becomes a real mention, and editing keeps existing mentions. [#407]
 - Issue URLs of your own site render as smart links on Jira Cloud.
+- `<u>text</u>` and `<ins>text</ins>` in issue, comment, and worklog bodies render as underlined text. [#988]
 - `jira issue view` shows the parent issue. [#766]
 - `jira issue view` shows each comment's id next to its author and date, for `comment edit|delete` and `--reply-to`.
 - `jira issue link` prints the link as it reads ("A blocks B"), and its prompt and help say which issue gets which
@@ -105,6 +106,7 @@ The fork also fixes a number of open upstream bugs; see the [commit history](htt
 [#949]: https://github.com/ankitpokhrel/jira-cli/issues/949
 [#975]: https://github.com/ankitpokhrel/jira-cli/issues/975
 [#986]: https://github.com/ankitpokhrel/jira-cli/pull/986
+[#988]: https://github.com/ankitpokhrel/jira-cli/issues/988
 [#994]: https://github.com/ankitpokhrel/jira-cli/issues/994
 [#1002]: https://github.com/ankitpokhrel/jira-cli/issues/1002
 [#1005]: https://github.com/ankitpokhrel/jira-cli/issues/1005
@@ -512,6 +514,14 @@ $ jira issue create -tTask -s"From ADF" --adf-body ./task.adf.json --no-input
 
 # Copy the description of another issue
 $ jira issue view ISSUE-1 --raw | jq '.fields.description' | jira issue create -tTask -s"Copy" --adf-body -
+```
+
+Markdown has no underline, so write `<u>text</u>` or `<ins>text</ins>`. It becomes underlined text in Jira, in
+descriptions, comments and worklogs, and with `jira issue edit` too. Other HTML is not converted. Jira's own `+text+`
+is kept as literal plus signs, because a bare `+` is common in plain text.
+
+```sh
+$ jira issue create -s"Summary" -tTask -b"Please read the <u>whole</u> thread first."
 ```
 
 On Jira Cloud, a bare URL of an issue on your site (`https://<site>.atlassian.net/browse/ABC-1`) in the description

@@ -254,6 +254,47 @@ func TestToADF(t *testing.T) {
 			in:   "[~accountid:5b10a2844c20165700ede21g] a__b",
 			want: doc(para(`{"type":"mention","attrs":{"id":"5b10a2844c20165700ede21g"}}` + "," + text(" a__b"))),
 		},
+		{name: "u tag", in: "a <u>text</u> b", want: doc(para(
+			text("a ") + "," + text("text", mark("underline")) + "," + text(" b"),
+		))},
+		{name: "ins tag", in: "<ins>x</ins>", want: doc(para(text("x", mark("underline"))))},
+		{name: "upper case tag", in: "<U>x</U>", want: doc(para(text("x", mark("underline"))))},
+		{
+			name: "underline inside strong",
+			in:   "**<u>both</u>**",
+			want: doc(para(text("both", mark("strong"), mark("underline")))),
+		},
+		{
+			name: "underline around strong",
+			in:   "<u>**both**</u>",
+			want: doc(para(text("both", mark("underline"), mark("strong")))),
+		},
+		{
+			name: "underline is not duplicated",
+			in:   "<u>**<u>x</u>**</u>",
+			want: doc(para(text("x", mark("underline"), mark("strong")))),
+		},
+		{
+			name: "underline around link",
+			in:   "<u>[t](https://example.com)</u>",
+			want: doc(para(text("t", mark("underline"), link("https://example.com")))),
+		},
+		{name: "underline around code", in: "<u>`c`</u>", want: doc(para(text("c", mark("code"))))},
+		{
+			name: "underline across a line break",
+			in:   "x <u>multi\nline</u> y",
+			want: doc(para(
+				text("x ") + "," + text("multi", mark("underline")) + `,{"type":"hardBreak"},` +
+					text("line", mark("underline")) + "," + text(" y"),
+			)),
+		},
+		{name: "unpaired tag stays literal", in: "a <u>open only", want: doc(para(text("a ") + "," + text("<u>") + "," + text("open only")))},
+		{name: "empty pair stays literal", in: "<u></u>", want: doc(para(text("<u>") + "," + text("</u>")))},
+		{
+			name: "mismatched tags stay literal",
+			in:   "a <u>x</ins> b",
+			want: doc(para(text("a ") + "," + text("<u>") + "," + text("x") + "," + text("</ins>") + "," + text(" b"))),
+		},
 		{
 			name: "bare url is a link",
 			in:   "https://example.atlassian.net/browse/ABC-1",
@@ -318,7 +359,7 @@ func TestToADFNeverEmitsEmptyTextOrInvalidNodes(t *testing.T) {
 		"- item with [link](https://x)\n  - nested ~~gone~~\n\n" +
 		"| a | b |\n| --- | --- |\n| *x* |  |\n\n" +
 		"> quote\n> more\n\n```\ncode\n```\n\nping [~accountid:abc] and https://x/y).\n\n" +
-		"hard  \nbreak\n\n![](i.png)\n"
+		"hard  \nbreak\n\n![](i.png)\n\n<u>x</u> <u> a <u>open"
 
 	var walk func(nodes []*adf.Node)
 	walk = func(nodes []*adf.Node) {
