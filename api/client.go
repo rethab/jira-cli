@@ -1,11 +1,17 @@
 package api
 
 import (
+	"errors"
+	"fmt"
+	"math"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/spf13/viper"
 	"github.com/zalando/go-keyring"
 
+	"github.com/rethab/jira-cli/internal/cmdutil"
 	"github.com/rethab/jira-cli/pkg/jira"
 	"github.com/rethab/jira-cli/pkg/jira/filter"
 	"github.com/rethab/jira-cli/pkg/netrc"
@@ -14,10 +20,11 @@ import (
 const (
 	// clientTimeout bounds connection setup: the TCP connect and the TLS handshake.
 	clientTimeout = 15 * time.Second
-	// responseTimeout bounds the wait for Jira to start answering once the
-	// request is sent. It is larger than clientTimeout because heavy searches
-	// and busy Data Center instances can take tens of seconds to respond.
-	responseTimeout = 60 * time.Second
+	// defaultResponseTimeout bounds the wait for Jira to start answering once
+	// the request is sent. It is larger than clientTimeout because heavy
+	// searches and busy Data Center instances can take tens of seconds to
+	// respond. The `timeout` config key overrides it.
+	defaultResponseTimeout = 60 * time.Second
 )
 
 var jiraClient *jira.Client
@@ -74,6 +81,13 @@ func Client(config jira.Config) *jira.Client {
 		config.MTLSConfig.ClientKey = viper.GetString("mtls.client_key")
 	}
 
+	responseTimeout, err := configuredResponseTimeout()
+	if err != nil {
+		// Client has no error return and its ~50 callers all exit on failure, so
+		// fail here rather than silently falling back to the default.
+		cmdutil.Failed("Error: %s", err)
+	}
+
 	jiraClient = jira.NewClient(
 		config,
 		jira.WithTimeout(clientTimeout),
@@ -82,6 +96,46 @@ func Client(config jira.Config) *jira.Client {
 	)
 
 	return jiraClient
+}
+
+// configuredResponseTimeout reads the `timeout` setting. Going through
+// viper.GetString is what lets AutomaticEnv pick up JIRA_TIMEOUT.
+func configuredResponseTimeout() (time.Duration, error) {
+	return parseResponseTimeout(viper.GetString("timeout"))
+}
+
+// parseResponseTimeout turns the raw `timeout` setting into a duration. It is
+// parsed here instead of with viper.GetDuration, which reads a bare integer as
+// nanoseconds, so `timeout: 120` would mean 120ns and fail every request.
+// Unset means the default; zero disables the limit.
+func parseResponseTimeout(raw string) (time.Duration, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return defaultResponseTimeout, nil
+	}
+
+	d, err := time.ParseDuration(raw)
+	if err != nil {
+		// ParseInt saturates on ErrRange, so out-of-range input lands in the
+		// bounds checks below.
+		secs, intErr := strconv.ParseInt(raw, 10, 64)
+		if intErr != nil && !errors.Is(intErr, strconv.ErrRange) {
+			return 0, fmt.Errorf("invalid timeout %q: use a duration like 90s or 2m, or a number of seconds", raw)
+		}
+		if secs < 0 {
+			return 0, fmt.Errorf("invalid timeout %q: must not be negative", raw)
+		}
+		if secs > math.MaxInt64/int64(time.Second) {
+			return 0, fmt.Errorf("invalid timeout %q: too large", raw)
+		}
+		d = time.Duration(secs) * time.Second
+	}
+
+	if d < 0 {
+		return 0, fmt.Errorf("invalid timeout %q: must not be negative", raw)
+	}
+
+	return d, nil
 }
 
 // DefaultClient returns default jira client.
