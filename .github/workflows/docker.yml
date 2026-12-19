@@ -56,8 +56,14 @@ jobs:
             type=sha,prefix=main-,enable={{is_default_branch}}
           flavor: latest=false
 
+      # The runner's own Docker Engine uses the containerd image store, which
+      # can build and push multi-platform images with attestations itself.
+      # The default docker-container driver would first pull an unpinned
+      # moby/buildkit image and start it in a container, for no gain here.
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver: docker
 
       - name: Build and push Docker image
         id: build
