@@ -37,6 +37,10 @@ jobs:
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: 'go.mod'
+          # setup-go's cache key only depends on go.sum, so security.yml's
+          # jobs save the same key with actionlint's modules in it. CodeQL
+          # caches the modules it needs itself, see dependency-caching below.
+          cache: false
 
       - name: Initialize CodeQL
         uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
@@ -44,6 +48,7 @@ jobs:
           languages: go
           build-mode: autobuild
           queries: security-and-quality
+          dependency-caching: true
 
       - name: Perform CodeQL analysis
         uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
