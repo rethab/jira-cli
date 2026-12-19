@@ -21,13 +21,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  docker-image:
+  # One runner per platform: the four Go cross-compilations are CPU-bound and
+  # on a single four-core runner they take as long one after another as they
+  # do side by side. The platform images are pushed by digest only; nothing
+  # is tagged until the merge job has all four, so a failed platform never
+  # leaves a tag pointing at an incomplete image.
+  build:
+    name: Build ${{ matrix.platform }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write # push to the registry
-      id-token: write # OIDC token for keyless provenance signing
-      attestations: write # store the provenance attestation
+    strategy:
+      matrix:
+        platform: [linux/amd64, linux/arm64, linux/arm/v6, linux/arm/v7]
 
     steps:
       - name: Checkout repository
@@ -42,10 +49,12 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # The tags are only applied by the merge job, but they also set the
+      # image's version label, so both jobs share one configuration.
       - name: Extract metadata (tags, labels) for Docker
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
-        with:
+        with: &metadata
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           # "latest" follows main, so it is not what a release publishes;
           # pin a version tag for a stable image.
@@ -65,10 +74,9 @@ jobs:
         with:
           context: .
           file: ./Dockerfile
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          platforms: linux/amd64,linux/arm64,linux/arm/v6,linux/arm/v7
+          platforms: ${{ matrix.platform }}
+          outputs: type=image,name=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }},push-by-digest=true,name-canonical=true,push=true
           # A push event checks out a detached HEAD, which the Makefile cannot
           # turn into a version by itself.
           build-args: |
@@ -78,9 +86,69 @@ jobs:
           # is a way into the images we publish. Cross-compiling (see the
           # Dockerfile) is what keeps the build fast enough to not need one.
 
+      - name: Export digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/digests"
+          touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
+
+      - name: Upload digest
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: digest-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  merge:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write # push to the registry
+      id-token: write # OIDC token for keyless provenance signing
+      attestations: write # store the provenance attestation
+
+    steps:
+      - name: Download digests
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: ${{ runner.temp }}/digests
+          pattern: digest-*
+          merge-multiple: true
+
+      - name: Log in to the Container registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata (tags, labels) for Docker
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with: *metadata
+
+      # imagetools copies each platform's provenance attestation into the
+      # combined index, so the published image carries the same attestations
+      # as one built in a single multi-platform build.
+      - name: Create and push the multi-platform image
+        id: index
+        working-directory: ${{ runner.temp }}/digests
+        env:
+          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+        run: |
+          mapfile -t tags < <(jq -r '.tags[]' <<< "$DOCKER_METADATA_OUTPUT_JSON")
+          args=()
+          for tag in "${tags[@]}"; do args+=(--tag "$tag"); done
+          for digest in *; do args+=("$IMAGE@sha256:$digest"); done
+          docker buildx imagetools create "${args[@]}"
+          digest=$(docker buildx imagetools inspect "${tags[0]}" --format '{{json .Manifest}}' | jq -r .digest)
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
       - name: Attest build provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-name: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          subject-digest: ${{ steps.build.outputs.digest }}
+          subject-digest: ${{ steps.index.outputs.digest }}
           push-to-registry: true
