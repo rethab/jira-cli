@@ -75,9 +75,14 @@ golangci-lint-install:
 golangci-lint-version:
 	@echo '$(GOLANGCI_LINT_VERSION)'
 
+# The race runtime sleeps a second at exit by default (GORACE atexit_sleep_ms),
+# so that goroutines still running can report a race before the process ends.
+# Every test binary pays it, and across dozens of packages that second is most
+# of the run. go test already fails a test on a race found while it runs;
+# the sleep only widens the window for goroutines that outlive every test.
 test:
 	@go clean -testcache
-	CGO_ENABLED=1 go test -race $(GOTESTFLAGS) ./...
+	CGO_ENABLED=1 GORACE="$${GORACE:-atexit_sleep_ms=0}" go test -race $(GOTESTFLAGS) ./...
 
 ci: lint test
 
