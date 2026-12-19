@@ -592,39 +592,77 @@ func TestCreateADFBodyKeepsNumbers(t *testing.T) {
 }
 
 func TestCreateParentFields(t *testing.T) {
+	const (
+		parentStory   = `{"update":{},"fields":{"project":{"key":"TEST"},"issuetype":{"name":"Story"},"parent":{"key":"PARENT-1"},"summary":"child"}}`
+		epicLinkStory = `{"update":{},"fields":{"project":{"key":"TEST"},"issuetype":{"name":"Story"},"customfield_10001":"PARENT-1","summary":"child"}}`
+	)
+
+	// Every case sets an Epic Link field, so the parent field comes from the
+	// rule under test and not from the fallback for a missing epic.link.
 	for _, tt := range []struct {
-		name, installation      string
-		project, issueType      string
-		subtaskField, epicField string
-		expectedBody            string
+		name         string
+		installation string
+		project      string
+		issueType    string
+		subtaskField string
+		epicField    string
+		expectedBody string
 	}{
 		{
-			"cloud classic", InstallationTypeCloud, ProjectTypeClassic, "Story", "", "",
-			`{"update":{},"fields":{"project":{"key":"TEST"},"issuetype":{"name":"Story"},"parent":{"key":"PARENT-1"},"summary":"child"}}`,
+			name:         "cloud unspecified project",
+			installation: InstallationTypeCloud,
+			issueType:    "Story",
+			epicField:    "customfield_10001",
+			expectedBody: parentStory,
 		},
 		{
-			"cloud unspecified project", InstallationTypeCloud, "", "Story", "", "",
-			`{"update":{},"fields":{"project":{"key":"TEST"},"issuetype":{"name":"Story"},"parent":{"key":"PARENT-1"},"summary":"child"}}`,
+			name:         "cloud legacy epic field",
+			installation: InstallationTypeCloud,
+			project:      ProjectTypeClassic,
+			issueType:    "Story",
+			epicField:    "customfield_10001",
+			expectedBody: parentStory,
 		},
 		{
-			"cloud legacy epic field", InstallationTypeCloud, ProjectTypeClassic, "Story", "", "customfield_10001",
-			`{"update":{},"fields":{"project":{"key":"TEST"},"issuetype":{"name":"Story"},"parent":{"key":"PARENT-1"},"summary":"child"}}`,
+			name:         "cloud next gen",
+			installation: InstallationTypeCloud,
+			project:      ProjectTypeNextGen,
+			issueType:    "Story",
+			epicField:    "customfield_10001",
+			expectedBody: parentStory,
 		},
 		{
-			"cloud next gen", InstallationTypeCloud, ProjectTypeNextGen, "Story", "", "",
-			`{"update":{},"fields":{"project":{"key":"TEST"},"issuetype":{"name":"Story"},"parent":{"key":"PARENT-1"},"summary":"child"}}`,
+			name:         "local epic link",
+			installation: InstallationTypeLocal,
+			project:      ProjectTypeClassic,
+			issueType:    "Story",
+			epicField:    "customfield_10001",
+			expectedBody: epicLinkStory,
 		},
 		{
-			"local epic link", InstallationTypeLocal, ProjectTypeClassic, "Story", "", "customfield_10001",
-			`{"update":{},"fields":{"project":{"key":"TEST"},"issuetype":{"name":"Story"},"customfield_10001":"PARENT-1","summary":"child"}}`,
+			name:         "local next gen with epic link",
+			installation: InstallationTypeLocal,
+			project:      ProjectTypeNextGen,
+			issueType:    "Story",
+			epicField:    "customfield_10001",
+			expectedBody: parentStory,
 		},
 		{
-			"local subtask", InstallationTypeLocal, ProjectTypeClassic, "Sub-task", "", "",
-			`{"update":{},"fields":{"project":{"key":"TEST"},"issuetype":{"name":"Sub-task"},"parent":{"key":"PARENT-1"},"summary":"child"}}`,
+			name:         "local subtask",
+			installation: InstallationTypeLocal,
+			project:      ProjectTypeClassic,
+			issueType:    "Sub-task",
+			epicField:    "customfield_10001",
+			expectedBody: `{"update":{},"fields":{"project":{"key":"TEST"},"issuetype":{"name":"Sub-task"},"parent":{"key":"PARENT-1"},"summary":"child"}}`,
 		},
 		{
-			"local custom subtask", InstallationTypeLocal, ProjectTypeClassic, "Child", "Child", "",
-			`{"update":{},"fields":{"project":{"key":"TEST"},"issuetype":{"name":"Child"},"parent":{"key":"PARENT-1"},"summary":"child"}}`,
+			name:         "local custom subtask",
+			installation: InstallationTypeLocal,
+			project:      ProjectTypeClassic,
+			issueType:    "Child",
+			subtaskField: "Child",
+			epicField:    "customfield_10001",
+			expectedBody: `{"update":{},"fields":{"project":{"key":"TEST"},"issuetype":{"name":"Child"},"parent":{"key":"PARENT-1"},"summary":"child"}}`,
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
