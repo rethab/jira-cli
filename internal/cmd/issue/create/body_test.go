@@ -86,6 +86,22 @@ func TestGetRemainingQuestionsWithADFBody(t *testing.T) {
 	assert.Empty(t, cc.params.Body)
 }
 
+func TestGetRemainingQuestionsWithBody(t *testing.T) {
+	cc := &createCmd{
+		params: &cmdcommon.CreateParams{
+			Summary:        "Summary",
+			ParentIssueKey: "TEST-1",
+			Body:           "text",
+			// Reading this would fail the command, standing in for a pipe that never reaches EOF.
+			Template: "/nonexistent/template",
+			NoInput:  true,
+		},
+	}
+
+	assert.Empty(t, cc.getRemainingQuestions())
+	assert.Equal(t, "text", cc.params.Body)
+}
+
 func TestResolveOutsideWikiCode(t *testing.T) {
 	var seen string
 	resolve := func(body string) string {
