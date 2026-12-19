@@ -12,9 +12,13 @@
 # outright without a proxy.
 FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.25 AS builder
 
+# TARGETVARIANT is deliberately not declared: linux/arm/v6 and linux/arm/v7
+# then get identical build steps, and BuildKit compiles one GOARM=6 binary
+# for both instead of spending a fourth Go compilation on v7. ARMv7 runs
+# ARMv6 code, and GOARM=6 is also what GoReleaser ships as the only 32-bit
+# arm release (linux_armv6).
 ARG TARGETOS
 ARG TARGETARCH
-ARG TARGETVARIANT
 
 # CI passes the branch or tag being published; a tag's v prefix is stripped
 # below because GoReleaser stamps release binaries without it. Left empty,
@@ -35,7 +39,7 @@ RUN apk add -U --no-cache make git
 # stamped here matches the one in a release binary.
 RUN set -eux; \
     export GOOS="$TARGETOS" GOARCH="$TARGETARCH"; \
-    if [ -n "$TARGETVARIANT" ]; then export GOARM="${TARGETVARIANT#v}"; fi; \
+    if [ "$TARGETARCH" = arm ]; then export GOARM=6; fi; \
     if [ -z "$VERSION" ]; then unset VERSION; else export VERSION="${VERSION#v}"; fi; \
     go build -trimpath -ldflags="$(make -s ldflags)" -o /out/jira ./cmd/jira
 
