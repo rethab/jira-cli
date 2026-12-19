@@ -22,7 +22,7 @@ env:
 
 jobs:
   lint:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -50,10 +50,10 @@ jobs:
           path: |
             .gocache
             ~/go/pkg/mod
-          key: go-lint-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}-${{ github.sha }}
+          key: go-lint-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.mod', 'go.sum') }}-${{ github.sha }}
           restore-keys: |
-            go-lint-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}-
-            go-lint-${{ runner.os }}-
+            go-lint-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.mod', 'go.sum') }}-
+            go-lint-${{ runner.os }}-${{ runner.arch }}-
 
       - name: Resolve pinned linter version
         id: linter
@@ -65,15 +65,15 @@ jobs:
           path: |
             bin/golangci-lint
             ~/.cache/golangci-lint
-          key: golangci-${{ runner.os }}-${{ steps.linter.outputs.version }}-${{ hashFiles('**/go.sum', '.golangci.yml') }}
+          key: golangci-${{ runner.os }}-${{ runner.arch }}-${{ steps.linter.outputs.version }}-${{ hashFiles('**/go.sum', '.golangci.yml') }}
           restore-keys: |
-            golangci-${{ runner.os }}-${{ steps.linter.outputs.version }}-
+            golangci-${{ runner.os }}-${{ runner.arch }}-${{ steps.linter.outputs.version }}-
 
       - name: Run linter
         run: make lint
 
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -92,10 +92,10 @@ jobs:
           path: |
             .gocache
             ~/go/pkg/mod
-          key: go-test-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}-${{ github.sha }}
+          key: go-test-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.mod', 'go.sum') }}-${{ github.sha }}
           restore-keys: |
-            go-test-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}-
-            go-test-${{ runner.os }}-
+            go-test-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.mod', 'go.sum') }}-
+            go-test-${{ runner.os }}-${{ runner.arch }}-
 
       - name: Run tests
         run: make test GOTESTFLAGS="-covermode=atomic -coverprofile=coverage.out"
@@ -124,7 +124,7 @@ jobs:
   # gopsutil's purego, whose fakecgo reaches into runtime internals; the other
   # targets would only ever fail together with these.
   cross-compile:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     strategy:
       fail-fast: false
       matrix:
@@ -153,10 +153,10 @@ jobs:
           path: |
             .gocache
             ~/go/pkg/mod
-          key: go-cross-${{ matrix.goos }}-${{ matrix.goarch }}-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}-${{ github.sha }}
+          key: go-cross-${{ matrix.goos }}-${{ matrix.goarch }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.mod', 'go.sum') }}-${{ github.sha }}
           restore-keys: |
-            go-cross-${{ matrix.goos }}-${{ matrix.goarch }}-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}-
-            go-cross-${{ matrix.goos }}-${{ matrix.goarch }}-${{ runner.os }}-
+            go-cross-${{ matrix.goos }}-${{ matrix.goarch }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.mod', 'go.sum') }}-
+            go-cross-${{ matrix.goos }}-${{ matrix.goarch }}-${{ runner.os }}-${{ runner.arch }}-
 
       - name: Build
         env:
