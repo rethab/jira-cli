@@ -23,6 +23,8 @@ jobs:
   # finding here is a reason to act rather than a number to argue down.
   govulncheck:
     runs-on: ubuntu-latest
+    env:
+      GOVULNCHECK_VERSION: v1.6.0
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -30,12 +32,31 @@ jobs:
           persist-credentials: false
 
       - name: Setup Go
+        id: setup-go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: 'go.mod'
+          # setup-go's cache is keyed by go.sum alone, and the workflows job
+          # below saves it first, so this job restored actionlint's build and
+          # still compiled govulncheck from scratch.
+          cache: false
+
+      # Compiling govulncheck is most of this job, and the binary depends only
+      # on its version and the toolchain, so those are the whole key.
+      - name: Cache govulncheck
+        id: cache-govulncheck
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/go/bin/govulncheck
+          key: govulncheck-${{ env.GOVULNCHECK_VERSION }}-${{ runner.os }}-${{ runner.arch }}-go${{ steps.setup-go.outputs.go-version }}
 
       - name: Install govulncheck
-        run: go install golang.org/x/vuln/cmd/govulncheck@v1.6.0
+        if: steps.cache-govulncheck.outputs.cache-hit != 'true'
+        env:
+          # A static binary keeps working when the runner image's libc moves on
+          # underneath the cache key.
+          CGO_ENABLED: '0'
+        run: go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}"
 
       - name: Run govulncheck
         run: govulncheck ./...
