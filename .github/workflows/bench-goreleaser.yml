@@ -1,0 +1,62 @@
+on:
+  pull_request:
+
+name: Bench GoReleaser (temporary)
+
+permissions: {}
+
+jobs:
+  bench:
+    name: ${{ matrix.variant }} ${{ matrix.runner }} ${{ matrix.rep }}
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+        variant: [baseline]
+        rep: [1, 2, 3]
+        include:
+          - { runner: ubuntu-latest, variant: premod, rep: 1 }
+          - { runner: ubuntu-latest, variant: premod, rep: 2 }
+          - { runner: ubuntu-latest, variant: par7, rep: 1, args: --parallelism 7 }
+          - { runner: ubuntu-latest, variant: par7, rep: 2, args: --parallelism 7 }
+          - { runner: ubuntu-latest, variant: verbose, rep: 1, args: --verbose }
+          - { runner: ubuntu-24.04-arm, variant: verbose, rep: 1, args: --verbose }
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: 'go.mod'
+          cache: false
+
+      - name: Install syft
+        uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+
+      - name: Download modules
+        if: matrix.variant == 'premod'
+        run: time go mod download
+
+      - name: Build snapshot
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          version: v2.20.6
+          args: release --snapshot --clean ${{ matrix.args }}
+
+      - name: Report
+        run: |
+          nproc
+          lscpu | grep -E 'Model name|^CPU\(s\)'
+          ls dist
+          sha256sum dist/*/bin/jira*
+          for f in dist/*.sbom.json; do
+            printf '%s  %s\n' "$(jq -S 'del(.creationInfo.created, .documentNamespace)' "$f" | sha256sum | cut -c1-64)" "$f"
+          done
+          go version -m dist/linux_linux_amd64_v1/bin/jira | head -20
