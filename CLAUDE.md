@@ -24,6 +24,11 @@ tag also triggers `.github/workflows/docker.yml`, which publishes `ghcr.io/retha
    ```
 3. Watch the Release and Docker workflows (`gh run watch <id> --repo rethab/jira-cli --exit-status`), then check the
    release page and the tap commit.
+4. If the release contains an upstream-sync PR, rewrite its notes (`gh release edit vX.Y.Z --repo rethab/jira-cli
+   --notes-file <file>`). GitHub generates one line per PR merged into this repo, so the sync shows up as a single
+   "Merge upstream changes" line and the upstream changes in it aren't listed. Replace that line with the
+   user-visible changes from the sync PR's description, linking the upstream PRs as `ankitpokhrel/jira-cli#N`, and
+   keep the other PR lines and the "Full Changelog" link.
 
 The fork versions independently of upstream, starting at v3.0.0, so upstream's v1.x tags never collide with ours. Bump
 the minor version for new features and the patch version for fixes only.
