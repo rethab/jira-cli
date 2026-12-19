@@ -12,6 +12,20 @@
 # outright without a proxy.
 FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.25 AS builder
 
+ENV CGO_ENABLED=0
+
+WORKDIR /app
+
+RUN apk add -U --no-cache make git
+
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY . .
+
+# Declared only now: a RUN after a target ARG gets a different environment
+# per platform, so BuildKit runs it once for each of the four platforms
+# instead of once for all of them.
 ARG TARGETOS
 ARG TARGETARCH
 ARG TARGETVARIANT
@@ -21,14 +35,6 @@ ARG TARGETVARIANT
 # the Makefile falls back to deriving it from git, which is what a local
 # `docker build` wants.
 ARG VERSION=
-
-ENV CGO_ENABLED=0
-
-WORKDIR /app
-
-COPY . .
-
-RUN apk add -U --no-cache make git
 
 # `go install` refuses to cross-compile into GOBIN, hence the explicit
 # `go build`. The linker flags still come from the Makefile so the version
