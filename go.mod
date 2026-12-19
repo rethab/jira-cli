@@ -1,8 +1,6 @@
 module github.com/rethab/jira-cli
 
-go 1.27.4
-
-toolchain go1.27.5
+go 1.27.5
 
 require (
 	charm.land/glamour/v2 v2.1.0
@@ -12,7 +10,7 @@ require (
 	github.com/aymanbagabas/go-udiff v0.4.2
 	github.com/briandowns/spinner v1.23.2
 	github.com/cli/safeexec v1.0.1
-	github.com/cloudflare/cloudflared v0.0.0-20261215102726-a7753e7d3d13
+	github.com/cloudflare/cloudflared v0.0.0-20261217004027-4ca60cacb97d
 	github.com/fatih/color v1.19.0
 	github.com/gdamore/tcell/v2 v2.13.10
 	github.com/google/shlex v0.0.0-20191202100458-e7afc7fbc510

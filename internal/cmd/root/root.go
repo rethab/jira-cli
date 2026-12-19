@@ -8,6 +8,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 
+	"github.com/rethab/jira-cli/api"
 	"github.com/rethab/jira-cli/internal/cmd/board"
 	"github.com/rethab/jira-cli/internal/cmd/completion"
 	"github.com/rethab/jira-cli/internal/cmd/epic"
@@ -25,9 +26,6 @@ import (
 	"github.com/rethab/jira-cli/internal/cmdutil"
 	jiraConfig "github.com/rethab/jira-cli/internal/config"
 	"github.com/rethab/jira-cli/pkg/jira"
-	"github.com/rethab/jira-cli/pkg/netrc"
-
-	"github.com/zalando/go-keyring"
 )
 
 const (
@@ -160,17 +158,10 @@ func cmdRequireToken(cmd string) bool {
 }
 
 func checkForJiraToken(server string, login string) {
-	if os.Getenv("JIRA_API_TOKEN") != "" {
-		return
-	}
-
-	netrcConfig, _ := netrc.Read(server, login)
-	if netrcConfig != nil {
-		return
-	}
-
-	secret, _ := keyring.Get("jira-cli", login)
-	if secret != "" {
+	if api.GetAPIToken(jira.Config{
+		Server: server,
+		Login:  login,
+	}) != "" {
 		return
 	}
 
@@ -181,7 +172,9 @@ For local server: you can use the password you use to log in to Jira for basic a
 
 After generating the token, you can either:
   - Export API token to your shell as a JIRA_API_TOKEN env variable
+  - Or, set it as api_token in the config file
   - Or, you can use a .netrc file to define required machine details
+  - Or, store it in the OS keyring under the service "jira-cli" with your login as the user
 
 Once you are done with the above steps, run 'jira init' to generate the config if you haven't already.
 

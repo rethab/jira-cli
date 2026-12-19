@@ -26,12 +26,13 @@ type CreateRequest struct {
 	Project   string
 	Name      string
 	IssueType string
-	// ParentIssueKey is required when creating a sub-task for classic project.
-	// This can also be used to attach epic for next-gen project.
-	// For other issue types in classic projects it goes into the Epic Link
-	// custom field (EpicField) when that is set. Without EpicField it is sent
-	// as the standard parent field, as the key would otherwise be dropped
-	// silently; Jira Cloud accepts it and Server/DC rejects it loudly.
+	// ParentIssueKey sets the parent of the new issue. Cloud, next-gen projects
+	// and sub-tasks always use the standard parent field. For other issue types
+	// in classic projects on non-Cloud installations (Server/Data Center, or an
+	// unset installation type) it goes into the Epic Link custom field
+	// (EpicField) when that is set. Without EpicField it is sent as the standard
+	// parent field, as the key would otherwise be dropped silently; Server/DC
+	// rejects it loudly rather than ignoring it.
 	ParentIssueKey string
 	Summary        string
 	// Body is the description: a string (Markdown, converted to wiki markup), WikiMarkup (v2, sent as is),
@@ -127,6 +128,20 @@ func (c *Client) create(req *CreateRequest, ver string) (*CreateResponse, error)
 	return &out, err
 }
 
+// usesParentField reports whether ParentIssueKey goes into the standard parent
+// field rather than the Epic Link custom field.
+func (cr *CreateRequest) usesParentField() bool {
+	subtaskField := IssueTypeSubTask
+	if cr.SubtaskField != "" {
+		subtaskField = cr.SubtaskField
+	}
+
+	return cr.installationType == InstallationTypeCloud ||
+		cr.projectType == ProjectTypeNextGen ||
+		strings.EqualFold(cr.IssueType, subtaskField) ||
+		cr.EpicField == ""
+}
+
 func (c *Client) getRequestData(req *CreateRequest) *createRequest {
 	if req.Labels == nil {
 		req.Labels = []string{}
@@ -153,16 +168,7 @@ func (c *Client) getRequestData(req *CreateRequest) *createRequest {
 	}
 
 	if req.ParentIssueKey != "" {
-		subtaskField := IssueTypeSubTask
-		if req.SubtaskField != "" {
-			subtaskField = req.SubtaskField
-		}
-
-		useParent := req.projectType == ProjectTypeNextGen ||
-			strings.EqualFold(data.Fields.M.IssueType.Name, subtaskField) ||
-			req.EpicField == ""
-
-		if useParent {
+		if req.usesParentField() {
 			data.Fields.M.Parent = &struct {
 				Key string `json:"key"`
 			}{Key: req.ParentIssueKey}

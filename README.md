@@ -125,6 +125,10 @@ nature of the data. Yet, we've attempted to make the experience as similar as po
 | :------------- | :----------: |
 | **Jira**  | <a href="#"><img alt="Jira Cloud" src="https://img.shields.io/badge/Jira Cloud-%E2%9C%93-dark--green?logo=jira&style=flat-square" /></a><a href="#"><img alt="Jira Server" src="https://img.shields.io/badge/Jira Server-%E2%9C%93-dark--green?logo=jira&style=flat-square" /></a> |
 
+<sub><a href="./skills/jira-cli/SKILL.md">SKILL.md</a> ← for agents</sub>
+
+JiraCLI works well with LLM-powered CLI tools like Claude Code, Codex, OpenCode, as well as shell-based automation.
+
 ## Installation
 `jira-cli` is available as a downloadable packaged binary for Linux, macOS, and Windows from the [releases page](https://github.com/rethab/jira-cli/releases).
 
@@ -450,8 +454,9 @@ $ jira issue create -tBug -s"New Bug" -yHigh -lbug -lurgent -b"Bug description" 
 `-a/--assignee` and `-r/--reporter` also accept `accountid:ID` on Jira Cloud.
 
 To attach epic to an issue on creation, you can use `-P/--parent` field. We call it parent because the semantics of epic
-has been changed in `next-gen` project. If `epic.link` isn't set in the config, the key is sent as Jira's `parent` field
-instead, which Jira Cloud accepts for epics in company-managed projects; Jira Server/Data Center needs `epic.link`.
+has been changed in `next-gen` project. On Jira Cloud, in `next-gen` projects and for sub-tasks the key is sent as Jira's
+`parent` field. In classic projects on Jira Server/Data Center it goes into the Epic Link field named by `epic.link`;
+without `epic.link` it is sent as `parent` too, which Jira rejects there.
 
 ```sh
 # Create an issue of type Story and attach it to epic with key EPIC-42

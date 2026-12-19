@@ -590,3 +590,92 @@ func TestCreateADFBodyKeepsNumbers(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Contains(t, raw, "12345678901234567891")
 }
+
+func TestCreateParentFields(t *testing.T) {
+	const (
+		parentStory   = `{"update":{},"fields":{"project":{"key":"TEST"},"issuetype":{"name":"Story"},"parent":{"key":"PARENT-1"},"summary":"child"}}`
+		epicLinkStory = `{"update":{},"fields":{"project":{"key":"TEST"},"issuetype":{"name":"Story"},"customfield_10001":"PARENT-1","summary":"child"}}`
+	)
+
+	for _, tt := range []struct {
+		name         string
+		installation string
+		project      string
+		issueType    string
+		subtaskField string
+		expectedBody string
+	}{
+		{
+			name:         "cloud unspecified project",
+			installation: InstallationTypeCloud,
+			issueType:    "Story",
+			expectedBody: parentStory,
+		},
+		{
+			name:         "cloud legacy epic field",
+			installation: InstallationTypeCloud,
+			project:      ProjectTypeClassic,
+			issueType:    "Story",
+			expectedBody: parentStory,
+		},
+		{
+			name:         "cloud next gen",
+			installation: InstallationTypeCloud,
+			project:      ProjectTypeNextGen,
+			issueType:    "Story",
+			expectedBody: parentStory,
+		},
+		{
+			name:         "local epic link",
+			installation: InstallationTypeLocal,
+			project:      ProjectTypeClassic,
+			issueType:    "Story",
+			expectedBody: epicLinkStory,
+		},
+		{
+			name:         "local next gen with epic link",
+			installation: InstallationTypeLocal,
+			project:      ProjectTypeNextGen,
+			issueType:    "Story",
+			expectedBody: parentStory,
+		},
+		{
+			name:         "local subtask",
+			installation: InstallationTypeLocal,
+			project:      ProjectTypeClassic,
+			issueType:    "Sub-task",
+			expectedBody: `{"update":{},"fields":{"project":{"key":"TEST"},"issuetype":{"name":"Sub-task"},"parent":{"key":"PARENT-1"},"summary":"child"}}`,
+		},
+		{
+			name:         "local custom subtask",
+			installation: InstallationTypeLocal,
+			project:      ProjectTypeClassic,
+			issueType:    "Child",
+			subtaskField: "Child",
+			expectedBody: `{"update":{},"fields":{"project":{"key":"TEST"},"issuetype":{"name":"Child"},"parent":{"key":"PARENT-1"},"summary":"child"}}`,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			testServer := createTestServer{code: http.StatusCreated}
+			server := testServer.serve(t, tt.expectedBody)
+			defer server.Close()
+
+			client := NewClient(Config{Server: server.URL}, WithTimeout(3*time.Second))
+			req := CreateRequest{
+				Project:        "TEST",
+				IssueType:      tt.issueType,
+				Summary:        "child",
+				ParentIssueKey: "PARENT-1",
+				SubtaskField:   tt.subtaskField,
+				// Set in every case, so the parent field comes from the rule
+				// under test and not from the fallback for a missing epic.link.
+				EpicField: "customfield_10001",
+			}
+			req.ForInstallationType(tt.installation)
+			req.ForProjectType(tt.project)
+
+			_, err := client.CreateV2(&req)
+			assert.NoError(t, err)
+		})
+	}
+}

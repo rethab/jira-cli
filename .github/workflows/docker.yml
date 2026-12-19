@@ -73,6 +73,7 @@ jobs:
           # turn into a version by itself.
           build-args: |
             VERSION=${{ github.ref_name }}
+          provenance: mode=max
           # Deliberately no build cache: a cache that any branch can write to
           # is a way into the images we publish. Cross-compiling (see the
           # Dockerfile) is what keeps the build fast enough to not need one.
