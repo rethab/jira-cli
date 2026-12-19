@@ -28,10 +28,11 @@ type CreateRequest struct {
 	IssueType string
 	// ParentIssueKey sets the parent of the new issue. Cloud, next-gen projects
 	// and sub-tasks always use the standard parent field. For other issue types
-	// in classic projects on local installations it goes into the Epic Link
-	// custom field (EpicField) when that is set. Without EpicField it is sent
-	// as the standard parent field, as the key would otherwise be dropped
-	// silently; Server/DC rejects it loudly rather than ignoring it.
+	// in classic projects on non-Cloud installations (Server/Data Center, or an
+	// unset installation type) it goes into the Epic Link custom field
+	// (EpicField) when that is set. Without EpicField it is sent as the standard
+	// parent field, as the key would otherwise be dropped silently; Server/DC
+	// rejects it loudly rather than ignoring it.
 	ParentIssueKey string
 	Summary        string
 	// Body is the description: a string (Markdown, converted to wiki markup), WikiMarkup (v2, sent as is),
@@ -66,7 +67,7 @@ func (cr *CreateRequest) ForProjectType(pt string) {
 	cr.projectType = pt
 }
 
-// ForInstallationType sets jira project type.
+// ForInstallationType sets the jira installation type, Cloud or Local.
 func (cr *CreateRequest) ForInstallationType(it string) {
 	cr.installationType = it
 }

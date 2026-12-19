@@ -172,7 +172,9 @@ For local server: you can use the password you use to log in to Jira for basic a
 
 After generating the token, you can either:
   - Export API token to your shell as a JIRA_API_TOKEN env variable
+  - Or, set it as api_token in the config file
   - Or, you can use a .netrc file to define required machine details
+  - Or, store it in the OS keyring under the service "jira-cli" with your login as the user
 
 Once you are done with the above steps, run 'jira init' to generate the config if you haven't already.
 
