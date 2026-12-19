@@ -73,6 +73,16 @@ checksum:
 
 sboms:
   - artifacts: archive
+    # GoReleaser's default args add `--enrich all`, which lets syft look up
+    # licenses on proxy.golang.org. Every dependency is already in the local
+    # module cache after the build, so the only remote lookup is this repo's
+    # own commit, which the proxy first has to fetch from GitHub: 10-25s on
+    # every push to main. Reading the module cache gives the same licenses.
+    args: ["$artifact", "--output", "spdx-json=$document"]
+    env:
+      # GoReleaser's default env for archives, dropped once env is set.
+      - SYFT_FILE_METADATA_CATALOGER_ENABLED=true
+      - SYFT_GOLANG_SEARCH_LOCAL_MOD_CACHE_LICENSES=true
 
 homebrew_casks:
   - name: jira-cli

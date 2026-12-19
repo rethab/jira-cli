@@ -1,0 +1,67 @@
+on:
+  pull_request:
+
+name: Bench GoReleaser (temporary)
+
+permissions: {}
+
+jobs:
+  bench:
+    name: ${{ matrix.runner }} ${{ matrix.rep }}
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest]
+        rep: [1, 2, 3]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: 'go.mod'
+          cache: false
+
+      - name: Install syft
+        uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+
+      - name: Build snapshot
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          version: v2.20.6
+          args: release --snapshot --clean
+
+      - name: Compare SBOMs
+        env:
+          PUBLISHED: snapshot-3.19.3-next.1797681033.d368b10
+        run: |
+          set -o pipefail
+          pkgs() { jq -S '[.packages[] | select(.name != "github.com/rethab/jira-cli") | {name, versionInfo, licenseConcluded, licenseDeclared}] | sort_by(.name, .versionInfo)' "$1"; }
+          main() { jq -c '.packages[] | select(.name == "github.com/rethab/jira-cli") | {name, versionInfo, licenseConcluded, licenseDeclared}' "$1"; }
+          norm() { jq -S 'del(.creationInfo.created, .documentNamespace)' "$1"; }
+          archive=$(ls dist/*_linux_x86_64.tar.gz)
+
+          export XDG_CACHE_HOME="$RUNNER_TEMP/syft-enrich"
+          time SYFT_FILE_METADATA_CATALOGER_ENABLED=true syft "$archive" --output spdx-json=enrich.json --enrich all
+          find "$XDG_CACHE_HOME" -type f -print
+
+          echo "--- this build: main module"
+          main "$archive.sbom.json"
+          echo "--- this build vs. --enrich all on the same archive"
+          diff <(norm enrich.json) <(norm "$archive.sbom.json") && echo IDENTICAL
+
+          curl -fsSL -o published.json "https://github.com/rethab/jira-cli/releases/download/$PUBLISHED/jira_${PUBLISHED#snapshot-}_linux_x86_64.tar.gz.sbom.json"
+          echo "--- published $PUBLISHED: main module"
+          main published.json
+          echo "--- published vs. this build, dependency packages and licenses"
+          diff <(pkgs published.json) <(pkgs "$archive.sbom.json") && echo IDENTICAL
+          echo "--- extracted licensing infos (published, this build)"
+          jq -c '[.hasExtractedLicensingInfos[]?.seeAlsos] | flatten | sort' published.json
+          jq -c '[.hasExtractedLicensingInfos[]?.seeAlsos] | flatten | sort' "$archive.sbom.json"
