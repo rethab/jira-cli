@@ -50,10 +50,12 @@ configuration. NEVER do it without obtaining explicit confirmation first.
 
 For custom fields, use `--custom key=value`. The key is derived from the configured field name in lowercase with words separated by hyphens (for example,
 `Story Points` becomes `story-points`). The expected value format depends on the field type; array values are comma-separated. Only use fields present in the
-configuration, and inspect their schema rather than guessing the format.
+configuration or listed by `jira issue fields -t TYPE`, and inspect their schema rather than guessing the format. The key can also be a field ID, which works
+for fields added after `jira init`.
 
-Do not guess a field name, ID, allowed value, or issue type when it is missing or inconsistent. Instead, use another authorized source of truth, such as the Jira
-UI or API. Some error messages contain relevant data; for instance, when `jira issue move` fails due to an invalid transition state, it lists available
+Do not guess a field name, ID, allowed value, or issue type when it is missing or inconsistent. Instead, run `jira issue fields -t TYPE`, which lists the
+fields of the create screen with their IDs and allowed values, or `jira issue transitions ISSUE-KEY`, which lists the transitions an issue can take. Otherwise,
+use another authorized source of truth, such as the Jira UI or API. Some error messages contain relevant data; for instance, when `jira issue move` fails due to an invalid transition state, it lists available
 states in the error output. If everything fails, ask the user.
 
 ## Useful JQL patterns
