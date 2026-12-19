@@ -25,6 +25,11 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GOVULNCHECK_VERSION: v1.6.0
+      # Scan the build that ships: releases, the Docker image and `make build`
+      # all disable cgo. It also saves running cgo over the standard library
+      # on a cold build cache, and leaves the cached govulncheck binary static,
+      # so it keeps working when the runner image's libc moves on.
+      CGO_ENABLED: '0'
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -52,10 +57,6 @@ jobs:
 
       - name: Install govulncheck
         if: steps.cache-govulncheck.outputs.cache-hit != 'true'
-        env:
-          # A static binary keeps working when the runner image's libc moves on
-          # underneath the cache key.
-          CGO_ENABLED: '0'
         run: go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}"
 
       - name: Run govulncheck
