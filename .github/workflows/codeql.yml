@@ -47,5 +47,11 @@ jobs:
 
       - name: Perform CodeQL analysis
         uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        env:
+          # Without this, autobuild finds the Makefile and runs `make`, a full
+          # compile that the extractor doesn't use: it runs its own
+          # `go-extractor ./...` afterwards and type-checks from source. The
+          # build only has to make the modules available.
+          CODEQL_EXTRACTOR_GO_BUILD_COMMAND: go mod download
         with:
           category: /language:go
