@@ -13,7 +13,9 @@ concurrency:
 
 jobs:
   snapshot:
-    runs-on: ubuntu-latest
+    # Cross-compiling all targets is CPU-bound; the arm64 runner builds them
+    # faster, and Go produces byte-identical binaries on either host.
+    runs-on: ubuntu-24.04-arm
     permissions:
       contents: write # create the snapshot prerelease
       id-token: write # OIDC token for keyless provenance signing
