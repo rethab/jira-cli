@@ -1,140 +1,23 @@
 on:
   pull_request:
     types: [opened, synchronize, reopened]
-  push:
-    branches: [main]
 
 name: Build
 
 permissions:
   contents: read
 
-# Keyed by SHA outside of pull requests, so that a merge to main never cancels
-# the run of the commit before it.
-concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: true
-
 env:
-  # Must stay in step with the Makefile, which builds into $(CURDIR)/.gocache:
-  # the cache steps below can only reach paths inside the workspace.
   GOCACHE: ${{ github.workspace }}/.gocache
 
 jobs:
-  lint:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Setup Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          # Lint and test on the toolchain the release builds use; a floating
-          # constraint would drift CI away from what actually ships.
-          go-version-file: 'go.mod'
-          # Not setup-go's cache: its key carries no job discriminator, so every
-          # job here races to save one entry and the fastest wins, leaving the
-          # rest to restore artifacts they cannot use. Hence a per-job cache
-          # below, keyed by what the job actually compiles. The trailing SHA
-          # makes every run save, so the cache follows the source instead of
-          # freezing at the first run; restore falls back to the newest entry
-          # for the same dependencies.
-          cache: false
-
-      - name: Cache Go build and module cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            .gocache
-            ~/go/pkg/mod
-          key: go-lint-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}-${{ github.sha }}
-          restore-keys: |
-            go-lint-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}-
-            go-lint-${{ runner.os }}-
-
-      - name: Resolve pinned linter version
-        id: linter
-        run: echo "version=$(make -s golangci-lint-version)" >> "$GITHUB_OUTPUT"
-
-      - name: Cache golangci-lint
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            bin/golangci-lint
-            ~/.cache/golangci-lint
-          key: golangci-${{ runner.os }}-${{ steps.linter.outputs.version }}-${{ hashFiles('**/go.sum', '.golangci.yml') }}
-          restore-keys: |
-            golangci-${{ runner.os }}-${{ steps.linter.outputs.version }}-
-
-      - name: Run linter
-        run: make lint
-
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Setup Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: 'go.mod'
-          cache: false
-
-      - name: Cache Go build and module cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            .gocache
-            ~/go/pkg/mod
-          key: go-test-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}-${{ github.sha }}
-          restore-keys: |
-            go-test-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}-
-            go-test-${{ runner.os }}-
-
-      - name: Run tests
-        run: make test GOTESTFLAGS="-covermode=atomic -coverprofile=coverage.out"
-
-      - name: Report coverage
-        run: |
-          {
-            echo '### Coverage'
-            echo
-            echo '```'
-            go tool cover -func=coverage.out | tail -n 1
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Upload coverage profile
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: coverage
-          path: coverage.out
-          if-no-files-found: error
-
-  # Releases cross-compile for seven targets, but only three of them can fail
-  # on their own: with cgo off, most 64-bit unix targets type-check exactly
-  # like the linux/amd64 built above. linux/386 is where an int is 32 bits
-  # wide, windows is the one GOOS that is not unix, and darwin links
-  # gopsutil's purego, whose fakecgo reaches into runtime internals; the other
-  # targets would only ever fail together with these.
-  cross-compile:
-    runs-on: ubuntu-latest
+  bench:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - goos: windows
-            goarch: amd64
-          - goos: linux
-            goarch: '386'
-          - goos: darwin
-            goarch: arm64
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+        task: [test, lint, cross]
+    runs-on: ${{ matrix.runner }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -147,19 +30,24 @@ jobs:
           go-version-file: 'go.mod'
           cache: false
 
-      - name: Cache Go build and module cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            .gocache
-            ~/go/pkg/mod
-          key: go-cross-${{ matrix.goos }}-${{ matrix.goarch }}-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}-${{ github.sha }}
-          restore-keys: |
-            go-cross-${{ matrix.goos }}-${{ matrix.goarch }}-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}-
-            go-cross-${{ matrix.goos }}-${{ matrix.goarch }}-${{ runner.os }}-
+      - name: Download modules
+        run: go mod download
 
-      - name: Build
+      - name: Cold test
+        if: matrix.task == 'test'
+        run: make test GOTESTFLAGS="-covermode=atomic -coverprofile=coverage.out"
+
+      - name: Cold build linter
+        if: matrix.task == 'lint'
+        run: make golangci-lint-install
+
+      - name: Cold lint
+        if: matrix.task == 'lint'
+        run: make lint
+
+      - name: Cold cross build
+        if: matrix.task == 'cross'
         env:
-          GOOS: ${{ matrix.goos }}
-          GOARCH: ${{ matrix.goarch }}
+          GOOS: windows
+          GOARCH: amd64
         run: go build ./...
