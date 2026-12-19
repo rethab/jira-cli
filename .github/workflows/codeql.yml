@@ -1,6 +1,14 @@
 on:
   pull_request:
     types: [opened, synchronize, reopened]
+    # Only Go is analyzed, so a PR without Go changes would get the same
+    # results as main. No branch protection requires this check, so a PR it
+    # skips can still merge; pushes to main and the weekly run stay unfiltered.
+    paths:
+      - '**.go'
+      - 'go.mod'
+      - 'go.sum'
+      - '.github/workflows/codeql.yml'
   push:
     branches: [main]
   # Queries improve over time, so a codebase that was clean last month is not
