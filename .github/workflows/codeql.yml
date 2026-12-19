@@ -23,7 +23,7 @@ jobs:
   # CodeQL tracks values between them, so it sees the paths that only look
   # dangerous once you follow an argument across a call boundary.
   analyze:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
       security-events: write # upload findings to the Security tab
