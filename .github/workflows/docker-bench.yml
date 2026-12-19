@@ -9,19 +9,12 @@ permissions:
 
 jobs:
   bench:
-    name: ${{ matrix.variant.name }} ${{ matrix.rep }}
+    name: runner ${{ matrix.rep }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        rep: [1, 2, 3]
-        variant:
-          - {name: base, file: bench/Dockerfile.base, driver: docker-container, opts: network=host, platforms: 'linux/amd64,linux/arm64,linux/arm/v6,linux/arm/v7'}
-          - {name: dedupe, file: bench/Dockerfile.dedupe, driver: docker-container, opts: network=host, platforms: 'linux/amd64,linux/arm64,linux/arm/v6,linux/arm/v7'}
-          - {name: armonce, file: bench/Dockerfile.armonce, driver: docker-container, opts: network=host, platforms: 'linux/amd64,linux/arm64,linux/arm/v6,linux/arm/v7'}
-          - {name: cachemount, file: bench/Dockerfile.cachemount, driver: docker-container, opts: network=host, platforms: 'linux/amd64,linux/arm64,linux/arm/v6,linux/arm/v7'}
-          - {name: dockerdriver, file: bench/Dockerfile.base, driver: docker, opts: '', platforms: 'linux/amd64,linux/arm64,linux/arm/v6,linux/arm/v7'}
-          - {name: single-amd64, file: bench/Dockerfile.base, driver: docker-container, opts: network=host, platforms: 'linux/amd64'}
+        rep: [1, 2, 3, 4]
     services:
       registry:
         image: registry:3@sha256:5899cc96578f6bebce9d7cf8a910ced5f15b42ca5914544d2552ba8e89cfb92a
@@ -33,46 +26,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Mark start
-        run: echo "T0=$(date +%s.%N)" >> "$GITHUB_ENV"
-
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-        with:
-          driver: ${{ matrix.variant.driver }}
-          driver-opts: ${{ matrix.variant.opts }}
 
-      - name: Mark setup done
-        run: echo "T1=$(date +%s.%N)" >> "$GITHUB_ENV"
-
-      - name: Build and push Docker image
-        id: build
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: ${{ matrix.variant.file }}
-          push: true
-          tags: 127.0.0.1:5000/jira-cli:bench
-          platforms: ${{ matrix.variant.platforms }}
-          build-args: |
-            VERSION=main
-          provenance: mode=max
-
-      - name: Report
+      - name: Benchmark
         env:
-          VARIANT: ${{ matrix.variant.name }}
-          PLATFORMS: ${{ matrix.variant.platforms }}
-        run: |
-          T2=$(date +%s.%N)
-          echo "BENCH variant=$VARIANT setup=$(echo "$T1 - $T0" | bc) build=$(echo "$T2 - $T1" | bc)"
-          docker buildx imagetools inspect 127.0.0.1:5000/jira-cli:bench
-          for p in ${PLATFORMS//,/ }; do
-            docker pull -q --platform "$p" 127.0.0.1:5000/jira-cli:bench >/dev/null
-            id=$(docker create --platform "$p" 127.0.0.1:5000/jira-cli:bench)
-            docker cp "$id:/bin/jira" "jira.bin"
-            docker rm "$id" >/dev/null
-            echo "BIN $p $(sha256sum jira.bin | cut -d' ' -f1)"
-            go version -m jira.bin | grep -E 'GOARM' || true
-            docker image rm -f 127.0.0.1:5000/jira-cli:bench >/dev/null
-          done
-          docker run --rm --platform linux/amd64 127.0.0.1:5000/jira-cli:bench -c 'jira version'
+          VARIANTS: base dedupe armonce cachemount dockerdriver
+        run: bench/run.sh
