@@ -16,12 +16,12 @@ jobs:
       matrix:
         rep: [1, 2, 3]
         variant:
-          - {name: base, file: bench/Dockerfile.base, driver: docker-container, platforms: 'linux/amd64,linux/arm64,linux/arm/v6,linux/arm/v7'}
-          - {name: dedupe, file: bench/Dockerfile.dedupe, driver: docker-container, platforms: 'linux/amd64,linux/arm64,linux/arm/v6,linux/arm/v7'}
-          - {name: armonce, file: bench/Dockerfile.armonce, driver: docker-container, platforms: 'linux/amd64,linux/arm64,linux/arm/v6,linux/arm/v7'}
-          - {name: cachemount, file: bench/Dockerfile.cachemount, driver: docker-container, platforms: 'linux/amd64,linux/arm64,linux/arm/v6,linux/arm/v7'}
-          - {name: dockerdriver, file: bench/Dockerfile.base, driver: docker, platforms: 'linux/amd64,linux/arm64,linux/arm/v6,linux/arm/v7'}
-          - {name: single-amd64, file: bench/Dockerfile.base, driver: docker-container, platforms: 'linux/amd64'}
+          - {name: base, file: bench/Dockerfile.base, driver: docker-container, opts: network=host, platforms: 'linux/amd64,linux/arm64,linux/arm/v6,linux/arm/v7'}
+          - {name: dedupe, file: bench/Dockerfile.dedupe, driver: docker-container, opts: network=host, platforms: 'linux/amd64,linux/arm64,linux/arm/v6,linux/arm/v7'}
+          - {name: armonce, file: bench/Dockerfile.armonce, driver: docker-container, opts: network=host, platforms: 'linux/amd64,linux/arm64,linux/arm/v6,linux/arm/v7'}
+          - {name: cachemount, file: bench/Dockerfile.cachemount, driver: docker-container, opts: network=host, platforms: 'linux/amd64,linux/arm64,linux/arm/v6,linux/arm/v7'}
+          - {name: dockerdriver, file: bench/Dockerfile.base, driver: docker, opts: '', platforms: 'linux/amd64,linux/arm64,linux/arm/v6,linux/arm/v7'}
+          - {name: single-amd64, file: bench/Dockerfile.base, driver: docker-container, opts: network=host, platforms: 'linux/amd64'}
     services:
       registry:
         image: registry:3@sha256:5899cc96578f6bebce9d7cf8a910ced5f15b42ca5914544d2552ba8e89cfb92a
@@ -40,6 +40,7 @@ jobs:
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         with:
           driver: ${{ matrix.variant.driver }}
+          driver-opts: ${{ matrix.variant.opts }}
 
       - name: Mark setup done
         run: echo "T1=$(date +%s.%N)" >> "$GITHUB_ENV"
