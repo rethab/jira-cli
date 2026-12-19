@@ -16,6 +16,12 @@ jobs:
       matrix:
         runner: [ubuntu-latest]
         rep: [1, 2, 3]
+        include:
+          # Commits on main that no snapshot was built from, so
+          # proxy.golang.org has not fetched them yet.
+          - { rep: 1, uncached: e4d9e5bdb5c5766d4ef165c83644a84720a4b4cd }
+          - { rep: 2, uncached: 7d547d676951b8d2cad2a45e740c255458acd2ec }
+          - { rep: 3, uncached: 3a8dbae7b8f232509eb014235bba8dfac91e7099 }
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -41,27 +47,31 @@ jobs:
       - name: Compare SBOMs
         env:
           PUBLISHED: snapshot-3.19.3-next.1797681033.d368b10
+          UNCACHED: ${{ matrix.uncached }}
         run: |
-          set -o pipefail
-          pkgs() { jq -S '[.packages[] | select(.name != "github.com/rethab/jira-cli") | {name, versionInfo, licenseConcluded, licenseDeclared}] | sort_by(.name, .versionInfo)' "$1"; }
-          main() { jq -c '.packages[] | select(.name == "github.com/rethab/jira-cli") | {name, versionInfo, licenseConcluded, licenseDeclared}' "$1"; }
           norm() { jq -S 'del(.creationInfo.created, .documentNamespace)' "$1"; }
-          archive=$(ls dist/*_linux_x86_64.tar.gz)
+          main() { jq -c '.packages[] | select(.name == "github.com/rethab/jira-cli") | {versionInfo, licenseConcluded, licenseDeclared}' "$1"; }
+          sbom() {
+            local name=$1 archive=$2; shift 2
+            export XDG_CACHE_HOME="$RUNNER_TEMP/cache-$name"
+            local start=$SECONDS
+            env SYFT_FILE_METADATA_CATALOGER_ENABLED=true "$@" syft "$archive" --output "spdx-json=$name.json" --enrich all -q
+            echo "$name: $((SECONDS - start))s $(main "$name.json")"
+          }
+          compare() {
+            sbom "$1-new" "$2" SYFT_GOLANG_NO_PROXY=github.com/rethab/jira-cli
+            sbom "$1-old" "$2"
+            diff <(norm "$1-old.json") <(norm "$1-new.json") && echo "$1: IDENTICAL"
+          }
 
-          export XDG_CACHE_HOME="$RUNNER_TEMP/syft-enrich"
-          time SYFT_FILE_METADATA_CATALOGER_ENABLED=true syft "$archive" --output spdx-json=enrich.json --enrich all
-          find "$XDG_CACHE_HOME" -type f -print
+          git worktree add -q "$RUNNER_TEMP/uncached" "$UNCACHED"
+          mkdir -p "$RUNNER_TEMP/pkg/bin"
+          (cd "$RUNNER_TEMP/uncached" && CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/pkg/bin/jira" ./cmd/jira)
+          go version -m "$RUNNER_TEMP/pkg/bin/jira" | grep -E '^\s+mod\s'
+          tar czf uncached.tar.gz -C "$RUNNER_TEMP" pkg
+          compare uncached uncached.tar.gz
 
-          echo "--- this build: main module"
-          main "$archive.sbom.json"
-          echo "--- this build vs. --enrich all on the same archive"
-          diff <(norm enrich.json) <(norm "$archive.sbom.json") && echo IDENTICAL
+          curl -fsSL -o published.tar.gz "https://github.com/rethab/jira-cli/releases/download/$PUBLISHED/jira_${PUBLISHED#snapshot-}_linux_x86_64.tar.gz"
+          compare published published.tar.gz
 
-          curl -fsSL -o published.json "https://github.com/rethab/jira-cli/releases/download/$PUBLISHED/jira_${PUBLISHED#snapshot-}_linux_x86_64.tar.gz.sbom.json"
-          echo "--- published $PUBLISHED: main module"
-          main published.json
-          echo "--- published vs. this build, dependency packages and licenses"
-          diff <(pkgs published.json) <(pkgs "$archive.sbom.json") && echo IDENTICAL
-          echo "--- extracted licensing infos (published, this build)"
-          jq -c '[.hasExtractedLicensingInfos[]?.seeAlsos] | flatten | sort' published.json
-          jq -c '[.hasExtractedLicensingInfos[]?.seeAlsos] | flatten | sort' "$archive.sbom.json"
+          echo "this build: $(main "$(ls dist/*_linux_x86_64.tar.gz.sbom.json)")"
