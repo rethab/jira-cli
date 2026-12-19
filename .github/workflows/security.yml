@@ -44,7 +44,10 @@ jobs:
   # (template injection, over-broad permissions, credentials left on disk) are
   # invisible to the linters that cover the Go code.
   workflows:
-    runs-on: ubuntu-latest
+    # Two prebuilt linters need neither the cores nor the toolchains of a full
+    # VM, and the slim container starts faster. It still ships shellcheck,
+    # which actionlint runs over every `run:` script.
+    runs-on: ubuntu-slim
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
