@@ -49,8 +49,6 @@ func NewCmdClone() *cobra.Command {
 func clone(cmd *cobra.Command, args []string) {
 	server := viper.GetString("server")
 	project := viper.GetString("project.key")
-	projectType := viper.GetString("project.type")
-	installation := viper.GetString("installation")
 
 	params := parseFlags(cmd.Flags())
 	client := api.DefaultClient(params.debug)
@@ -88,20 +86,7 @@ func clone(cmd *cobra.Command, args []string) {
 		s := cmdutil.Info(fmt.Sprintf("Cloning %s...", key))
 		defer s.Stop()
 
-		cr := jira.CreateRequest{
-			Project:        project,
-			IssueType:      issue.Fields.IssueType.Name,
-			ParentIssueKey: cp.parent,
-			Summary:        cp.summary,
-			Body:           cp.body,
-			Priority:       cp.priority,
-			Labels:         cp.labels,
-			Components:     cp.components,
-		}
-		cr.ForProjectType(projectType)
-		cr.ForInstallationType(installation)
-
-		resp, err := api.ProxyCreate(client, &cr)
+		resp, err := api.ProxyCreate(client, createRequest(project, issue, cp))
 		if err != nil {
 			return "", err
 		}
@@ -138,6 +123,31 @@ func clone(cmd *cobra.Command, args []string) {
 	}
 
 	wg.Wait()
+}
+
+func createRequest(project string, issue *jira.Issue, cp *createParams) *jira.CreateRequest {
+	cr := jira.CreateRequest{
+		Project:        project,
+		IssueType:      issue.Fields.IssueType.Name,
+		ParentIssueKey: cp.parent,
+		Summary:        cp.summary,
+		Body:           cp.body,
+		Priority:       cp.priority,
+		Labels:         cp.labels,
+		Components:     cp.components,
+		EpicField:      viper.GetString("epic.link"),
+	}
+	// Unlike issue create, which has to look the type up in the config, the
+	// source issue says whether it is a sub-task. Naming its type as the
+	// sub-task type keeps a sub-task's parent in the parent field on
+	// Server/Data Center, whatever the type is called.
+	if issue.Fields.IssueType.Subtask {
+		cr.SubtaskField = issue.Fields.IssueType.Name
+	}
+	cr.ForProjectType(viper.GetString("project.type"))
+	cr.ForInstallationType(viper.GetString("installation"))
+
+	return &cr
 }
 
 type createParams struct {
