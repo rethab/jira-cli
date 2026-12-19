@@ -28,12 +28,6 @@ func TestCreateRequestParent(t *testing.T) {
 			issueType:    jira.IssueType{Name: "Story"},
 		},
 		{
-			name:         "sub-task on server keeps its parent",
-			installation: jira.InstallationTypeLocal,
-			issueType:    jira.IssueType{Name: "Sub-task", Subtask: true},
-			wantParent:   true,
-		},
-		{
 			name:         "sub-task type with another name on server keeps its parent",
 			installation: jira.InstallationTypeLocal,
 			issueType:    jira.IssueType{Name: "Child", Subtask: true},

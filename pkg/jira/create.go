@@ -67,7 +67,7 @@ func (cr *CreateRequest) ForProjectType(pt string) {
 	cr.projectType = pt
 }
 
-// ForInstallationType sets the jira installation type, Cloud or Local.
+// ForInstallationType sets jira project type.
 func (cr *CreateRequest) ForInstallationType(it string) {
 	cr.installationType = it
 }

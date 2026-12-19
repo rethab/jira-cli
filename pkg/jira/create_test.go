@@ -597,22 +597,18 @@ func TestCreateParentFields(t *testing.T) {
 		epicLinkStory = `{"update":{},"fields":{"project":{"key":"TEST"},"issuetype":{"name":"Story"},"customfield_10001":"PARENT-1","summary":"child"}}`
 	)
 
-	// Every case sets an Epic Link field, so the parent field comes from the
-	// rule under test and not from the fallback for a missing epic.link.
 	for _, tt := range []struct {
 		name         string
 		installation string
 		project      string
 		issueType    string
 		subtaskField string
-		epicField    string
 		expectedBody string
 	}{
 		{
 			name:         "cloud unspecified project",
 			installation: InstallationTypeCloud,
 			issueType:    "Story",
-			epicField:    "customfield_10001",
 			expectedBody: parentStory,
 		},
 		{
@@ -620,7 +616,6 @@ func TestCreateParentFields(t *testing.T) {
 			installation: InstallationTypeCloud,
 			project:      ProjectTypeClassic,
 			issueType:    "Story",
-			epicField:    "customfield_10001",
 			expectedBody: parentStory,
 		},
 		{
@@ -628,7 +623,6 @@ func TestCreateParentFields(t *testing.T) {
 			installation: InstallationTypeCloud,
 			project:      ProjectTypeNextGen,
 			issueType:    "Story",
-			epicField:    "customfield_10001",
 			expectedBody: parentStory,
 		},
 		{
@@ -636,7 +630,6 @@ func TestCreateParentFields(t *testing.T) {
 			installation: InstallationTypeLocal,
 			project:      ProjectTypeClassic,
 			issueType:    "Story",
-			epicField:    "customfield_10001",
 			expectedBody: epicLinkStory,
 		},
 		{
@@ -644,7 +637,6 @@ func TestCreateParentFields(t *testing.T) {
 			installation: InstallationTypeLocal,
 			project:      ProjectTypeNextGen,
 			issueType:    "Story",
-			epicField:    "customfield_10001",
 			expectedBody: parentStory,
 		},
 		{
@@ -652,7 +644,6 @@ func TestCreateParentFields(t *testing.T) {
 			installation: InstallationTypeLocal,
 			project:      ProjectTypeClassic,
 			issueType:    "Sub-task",
-			epicField:    "customfield_10001",
 			expectedBody: `{"update":{},"fields":{"project":{"key":"TEST"},"issuetype":{"name":"Sub-task"},"parent":{"key":"PARENT-1"},"summary":"child"}}`,
 		},
 		{
@@ -661,7 +652,6 @@ func TestCreateParentFields(t *testing.T) {
 			project:      ProjectTypeClassic,
 			issueType:    "Child",
 			subtaskField: "Child",
-			epicField:    "customfield_10001",
 			expectedBody: `{"update":{},"fields":{"project":{"key":"TEST"},"issuetype":{"name":"Child"},"parent":{"key":"PARENT-1"},"summary":"child"}}`,
 		},
 	} {
@@ -677,7 +667,9 @@ func TestCreateParentFields(t *testing.T) {
 				Summary:        "child",
 				ParentIssueKey: "PARENT-1",
 				SubtaskField:   tt.subtaskField,
-				EpicField:      tt.epicField,
+				// Set in every case, so the parent field comes from the rule
+				// under test and not from the fallback for a missing epic.link.
+				EpicField: "customfield_10001",
 			}
 			req.ForInstallationType(tt.installation)
 			req.ForProjectType(tt.project)
