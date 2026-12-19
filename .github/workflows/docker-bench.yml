@@ -51,7 +51,7 @@ jobs:
           context: .
           file: ${{ matrix.variant.file }}
           push: true
-          tags: localhost:5000/jira-cli:bench
+          tags: 127.0.0.1:5000/jira-cli:bench
           platforms: ${{ matrix.variant.platforms }}
           build-args: |
             VERSION=main
@@ -64,14 +64,14 @@ jobs:
         run: |
           T2=$(date +%s.%N)
           echo "BENCH variant=$VARIANT setup=$(echo "$T1 - $T0" | bc) build=$(echo "$T2 - $T1" | bc)"
-          docker buildx imagetools inspect localhost:5000/jira-cli:bench
+          docker buildx imagetools inspect 127.0.0.1:5000/jira-cli:bench
           for p in ${PLATFORMS//,/ }; do
-            docker pull -q --platform "$p" localhost:5000/jira-cli:bench >/dev/null
-            id=$(docker create --platform "$p" localhost:5000/jira-cli:bench)
+            docker pull -q --platform "$p" 127.0.0.1:5000/jira-cli:bench >/dev/null
+            id=$(docker create --platform "$p" 127.0.0.1:5000/jira-cli:bench)
             docker cp "$id:/bin/jira" "jira.bin"
             docker rm "$id" >/dev/null
             echo "BIN $p $(sha256sum jira.bin | cut -d' ' -f1)"
-            go version -m jira.bin | grep -E 'GOARM|ldflags' || true
-            docker image rm -f localhost:5000/jira-cli:bench >/dev/null
+            go version -m jira.bin | grep -E 'GOARM' || true
+            docker image rm -f 127.0.0.1:5000/jira-cli:bench >/dev/null
           done
-          docker run --rm --platform linux/amd64 localhost:5000/jira-cli:bench -c 'jira version'
+          docker run --rm --platform linux/amd64 127.0.0.1:5000/jira-cli:bench -c 'jira version'
