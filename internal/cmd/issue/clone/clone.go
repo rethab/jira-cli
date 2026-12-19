@@ -50,6 +50,7 @@ func clone(cmd *cobra.Command, args []string) {
 	server := viper.GetString("server")
 	project := viper.GetString("project.key")
 	projectType := viper.GetString("project.type")
+	installation := viper.GetString("installation")
 
 	params := parseFlags(cmd.Flags())
 	client := api.DefaultClient(params.debug)
@@ -98,6 +99,7 @@ func clone(cmd *cobra.Command, args []string) {
 			Components:     cp.components,
 		}
 		cr.ForProjectType(projectType)
+		cr.ForInstallationType(installation)
 
 		resp, err := api.ProxyCreate(client, &cr)
 		if err != nil {

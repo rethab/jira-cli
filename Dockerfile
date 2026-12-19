@@ -6,9 +6,10 @@
 # the whole toolchain running emulated under QEMU. The image is built for four
 # platforms on every merge to main, and emulation makes that take hours.
 #
-# Pinned to the same patch as the `toolchain` directive in go.mod: whenever a
-# floating tag lags it, GOTOOLCHAIN=auto downloads the pinned toolchain during
-# every one of the four platform builds, and fails outright without a proxy.
+# Pinned to the same patch as go.mod (its `toolchain` directive, or `go` when
+# there is none): whenever a floating tag lags it, GOTOOLCHAIN=auto downloads
+# the pinned toolchain during every one of the four platform builds, and fails
+# outright without a proxy.
 FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine3.25 AS builder
 
 ARG TARGETOS
