@@ -33,7 +33,13 @@ RUN apk add -U --no-cache make git
 # `go install` refuses to cross-compile into GOBIN, hence the explicit
 # `go build`. The linker flags still come from the Makefile so the version
 # stamped here matches the one in a release binary.
-RUN set -eux; \
+# The cache mounts keep Go's module and build caches out of the layer that
+# BuildKit snapshots after this step, and let the four platform builds share
+# one module download. They live in the job's throwaway builder and are never
+# exported, so nothing in them survives into the next run.
+RUN --mount=type=cache,target=/root/.cache/go-build \
+    --mount=type=cache,target=/go/pkg/mod \
+    set -eux; \
     export GOOS="$TARGETOS" GOARCH="$TARGETARCH"; \
     if [ -n "$TARGETVARIANT" ]; then export GOARM="${TARGETVARIANT#v}"; fi; \
     if [ -z "$VERSION" ]; then unset VERSION; else export VERSION="${VERSION#v}"; fi; \
