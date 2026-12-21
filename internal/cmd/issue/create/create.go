@@ -382,7 +382,7 @@ func (cc *createCmd) getRemainingQuestions() []*survey.Question {
 }
 
 func (cc *createCmd) isNonInteractive() bool {
-	return cmdutil.StdinHasData() || cc.params.Template == "-"
+	return !cmdutil.StdinIsTerminal() || cc.params.Template == "-"
 }
 
 func (cc *createCmd) isMandatoryParamsMissing() bool {

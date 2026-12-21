@@ -572,6 +572,18 @@ See {code}SomeName{code} for details.`,
 			expected: "Line 1\nLine 2\nLine 3\nLine 4\nLine 5\nLine 6\nLine 7\nSee `SomeName` for details.\n",
 		},
 		{
+			name: "unclosed code tag with text on the last line should not cause infinite loop #1033",
+			input: `1
+2
+3
+4
+5
+6
+7
+{code}x`,
+			expected: "1\n2\n3\n4\n5\n6\n7\n",
+		},
+		{
 			name: "unclosed code block on the last line should not cause infinite loop #1033",
 			input: `1
 2

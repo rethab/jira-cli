@@ -308,10 +308,14 @@ func (i Issue) header() string {
 	} else if i.Data.Fields.Watches.IsWatching {
 		wch = fmt.Sprintf("You + %d watchers", i.Data.Fields.Watches.WatchCount-1)
 	}
+	parentKey := ""
+	if i.Data.Fields.Parent != nil {
+		parentKey = i.Data.Fields.Parent.Key
+	}
 	if i.Display.Plain {
 		parent := ""
-		if i.Data.Fields.Parent != nil {
-			parent = fmt.Sprintf("  Parent: %s", i.Data.Fields.Parent.Key)
+		if parentKey != "" {
+			parent = "  Parent: " + parentKey
 		}
 		return fmt.Sprintf(
 			"Type: %s  Status: %s  Updated: %s  Assignee: %s  Key: %s%s  Comments: %d  Linked: %d\n# %s\nCreated: %s  Reporter: %s  Priority: %s  Components: %s  Labels: %s  Watchers: %s",
@@ -324,8 +328,8 @@ func (i Issue) header() string {
 	}
 
 	parent := ""
-	if i.Data.Fields.Parent != nil {
-		parent = fmt.Sprintf("  👪 %s", i.Data.Fields.Parent.Key)
+	if parentKey != "" {
+		parent = "  👪 " + parentKey
 	}
 	return fmt.Sprintf(
 		"%s %s  %s %s  ⌛ %s  👷 %s  🔑️ %s%s  💭 %d comments  \U0001F9F5 %d linked\n# %s\n⏱️  %s  🔎 %s  🚀 %s  📦 %s  🏷️  %s  👀 %s",

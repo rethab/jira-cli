@@ -116,7 +116,7 @@ func edit(cmd *cobra.Command, args []string) {
 		cmdutil.ExitIfError(err)
 	}
 
-	if cmdutil.StdinHasData() || template == "-" || adfBody == "-" {
+	if !cmdutil.StdinIsTerminal() || template == "-" || adfBody == "-" {
 		noInput = true
 	}
 

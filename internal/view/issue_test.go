@@ -385,6 +385,21 @@ func TestIssueCommentMetaShowsID(t *testing.T) {
 	})
 }
 
+func TestIssueHeaderSkipsEmptyParentKey(t *testing.T) {
+	t.Parallel()
+
+	for _, plain := range []bool{true, false} {
+		data := decoratedIssue()
+		data.Fields.Parent.Key = ""
+		issue := Issue{Data: data, Display: DisplayFormat{Plain: plain}}
+
+		header := issue.header()
+
+		assert.NotContains(t, header, "Parent:")
+		assert.NotContains(t, header, "👪")
+	}
+}
+
 func TestIssueCommentsTotalBeyondEmbedded(t *testing.T) {
 	t.Parallel()
 
