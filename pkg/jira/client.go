@@ -15,6 +15,7 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -489,27 +490,38 @@ const redactedValue = "[REDACTED]"
 var sensitiveHeaders = []string{"Authorization"}
 
 func dump(req *http.Request, res *http.Response) {
-	// Clone headers so we never mutate the original request.
-	origHeader := req.Header
-	req.Header = origHeader.Clone()
-
-	for _, h := range sensitiveHeaders {
-		if req.Header.Get(h) != "" {
-			req.Header.Set(h, redactedValue)
-		}
-	}
-
 	reqDump, _ := httputil.DumpRequest(req, true)
-
-	// Restore the original headers.
-	req.Header = origHeader
-
-	prettyPrintDump("Request Details", reqDump)
+	prettyPrintDump("Request Details", redactHeaders(reqDump))
 
 	if res != nil {
 		respDump, _ := httputil.DumpResponse(res, false)
 		prettyPrintDump("Response Details", respDump)
 	}
+}
+
+// redactHeaders replaces the values of sensitiveHeaders in the header block of
+// an HTTP dump. Redacting the dump rather than the request leaves the request
+// untouched, so the credentials only ever reach the server.
+func redactHeaders(dump []byte) []byte {
+	head, body, hasBody := bytes.Cut(dump, []byte("\r\n\r\n"))
+
+	var out bytes.Buffer
+	for i, line := range bytes.Split(head, []byte("\r\n")) {
+		if i > 0 {
+			out.WriteString("\r\n")
+		}
+		name, _, ok := bytes.Cut(line, []byte(":"))
+		if ok && slices.ContainsFunc(sensitiveHeaders, func(h string) bool { return strings.EqualFold(h, string(name)) }) {
+			fmt.Fprintf(&out, "%s: %s", name, redactedValue)
+			continue
+		}
+		out.Write(line)
+	}
+	if hasBody {
+		out.WriteString("\r\n\r\n")
+		out.Write(body)
+	}
+	return out.Bytes()
 }
 
 func prettyPrintDump(heading string, data []byte) {
