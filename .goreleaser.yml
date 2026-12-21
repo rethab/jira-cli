@@ -73,6 +73,15 @@ checksum:
 
 sboms:
   - artifacts: archive
+    env:
+      # GoReleaser's default env for archives, which setting env replaces.
+      - SYFT_FILE_METADATA_CATALOGER_ENABLED=true
+      # GoReleaser runs syft with `--enrich all`, so licenses missing from the
+      # local module cache are looked up remotely. The only one missing is this
+      # repo's own module at the commit just pushed, which proxy.golang.org
+      # first has to fetch from GitHub: 10-30s. Syft's direct shallow clone
+      # takes 2-5s and finds the same license.
+      - SYFT_GOLANG_NO_PROXY=github.com/rethab/jira-cli
 
 homebrew_casks:
   - name: jira-cli
