@@ -82,7 +82,6 @@ PR asking for it.
 - `@[Name]` in issue, epic, and comment bodies becomes a real mention, and editing keeps existing mentions. [#407]
 - Issue URLs of your own site render as smart links on Jira Cloud.
 - `<u>text</u>` and `<ins>text</ins>` in issue, comment, and worklog bodies render as underlined text. [#988]
-- `jira issue view` shows the parent issue. [#766]
 - `jira issue view` shows each comment's id next to its author and date, for `comment edit|delete` and `--reply-to`.
 - `jira issue link` prints the link as it reads ("A blocks B"), and its prompt and help say which issue gets which
   wording.
@@ -97,7 +96,6 @@ The fork also fixes a number of open upstream bugs; see the [commit history](htt
 [#407]: https://github.com/ankitpokhrel/jira-cli/issues/407
 [#630]: https://github.com/ankitpokhrel/jira-cli/issues/630
 [#747]: https://github.com/ankitpokhrel/jira-cli/issues/747
-[#766]: https://github.com/ankitpokhrel/jira-cli/issues/766
 [#801]: https://github.com/ankitpokhrel/jira-cli/pull/801
 [#847]: https://github.com/ankitpokhrel/jira-cli/issues/847
 [#850]: https://github.com/ankitpokhrel/jira-cli/issues/850
