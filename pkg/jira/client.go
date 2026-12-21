@@ -487,7 +487,7 @@ func bodySnippet(body io.Reader) string {
 const redactedValue = "[REDACTED]"
 
 // sensitiveHeaders lists headers whose values must be redacted in debug output.
-var sensitiveHeaders = []string{"Authorization"}
+var sensitiveHeaders = []string{"Authorization", "Cookie", "Set-Cookie"}
 
 func dump(req *http.Request, res *http.Response) {
 	reqDump, _ := httputil.DumpRequest(req, true)
@@ -495,7 +495,7 @@ func dump(req *http.Request, res *http.Response) {
 
 	if res != nil {
 		respDump, _ := httputil.DumpResponse(res, false)
-		prettyPrintDump("Response Details", respDump)
+		prettyPrintDump("Response Details", redactHeaders(respDump))
 	}
 }
 

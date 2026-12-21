@@ -97,7 +97,7 @@ func edit(cmd *cobra.Command, args []string) {
 	project := viper.GetString("project.key")
 
 	params := parseArgsAndFlags(cmd.Flags(), args, project)
-	if cmdutil.StdinHasData() {
+	if !cmdutil.StdinIsTerminal() {
 		params.noInput = true
 	}
 	params.appendBodySet = cmd.Flags().Changed("append-body")

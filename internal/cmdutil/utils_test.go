@@ -261,3 +261,38 @@ func TestSingleLine(t *testing.T) {
 	assert.Equal(t, "a b c d e", SingleLine("a\r\nb\nc\rd\te"))
 	assert.Equal(t, "unchanged", SingleLine("unchanged"))
 }
+
+func TestStdinChecks(t *testing.T) {
+	pipeReader, pipeWriter, err := os.Pipe()
+	assert.NoError(t, err)
+	t.Cleanup(func() { _ = pipeReader.Close(); _ = pipeWriter.Close() })
+
+	file, err := os.CreateTemp(t.TempDir(), "stdin")
+	assert.NoError(t, err)
+	t.Cleanup(func() { _ = file.Close() })
+
+	devNull, err := os.Open(os.DevNull)
+	assert.NoError(t, err)
+	t.Cleanup(func() { _ = devNull.Close() })
+
+	cases := []struct {
+		name         string
+		stdin        *os.File
+		expectedData bool
+	}{
+		{name: "pipe", stdin: pipeReader, expectedData: true},
+		{name: "regular file", stdin: file, expectedData: true},
+		// No data to read, but still no terminal: commands must not prompt.
+		{name: "null device", stdin: devNull, expectedData: false},
+	}
+
+	origStdin := os.Stdin
+	t.Cleanup(func() { os.Stdin = origStdin })
+
+	for _, tc := range cases {
+		os.Stdin = tc.stdin
+
+		assert.Equal(t, tc.expectedData, StdinHasData(), tc.name)
+		assert.False(t, StdinIsTerminal(), tc.name)
+	}
+}

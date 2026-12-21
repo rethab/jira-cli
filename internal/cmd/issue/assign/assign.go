@@ -78,7 +78,7 @@ func assign(cmd *cobra.Command, args []string) {
 		local:   viper.GetString("installation") == jira.InstallationTypeLocal,
 		params:  params,
 	}
-	nonInteractive := params.noInput || cmdutil.StdinHasData()
+	nonInteractive := params.noInput || !cmdutil.StdinIsTerminal()
 
 	cmdutil.ExitIfError(checkArgs(params, nonInteractive))
 	cmdutil.ExitIfError(ac.setIssueKey())

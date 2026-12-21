@@ -4,6 +4,7 @@ package jira
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"io"
 	"net"
 	"net/http"
@@ -467,6 +468,7 @@ func captureStdout(t *testing.T, fn func()) string {
 	require.NoError(t, err)
 
 	os.Stdout = w
+	t.Cleanup(func() { os.Stdout = origStdout })
 
 	fn()
 
@@ -525,6 +527,9 @@ func TestDumpRedactsAuthorizationHeader(t *testing.T) {
 				"debug output should contain redacted placeholder")
 			assert.NotContains(t, output, tt.token,
 				"debug output must not contain the raw token")
+			basic := base64.StdEncoding.EncodeToString([]byte(tt.login + ":" + tt.token))
+			assert.NotContains(t, output, basic,
+				"debug output must not contain the encoded basic credentials")
 		})
 	}
 
@@ -625,4 +630,44 @@ func TestDumpWithMultipleAuthorizationValues(t *testing.T) {
 	assert.Len(t, vals, 2, "original request should still have both Authorization values")
 	assert.Equal(t, "Bearer token-one", vals[0])
 	assert.Equal(t, "Bearer token-two", vals[1])
+}
+
+func TestRedactHeaders(t *testing.T) {
+	cases := []struct {
+		name     string
+		dump     string
+		expected string
+	}{
+		{
+			name:     "sensitive headers in any case are redacted, others kept",
+			dump:     "GET /rest HTTP/1.1\r\nHost: jira\r\nauthorization: Bearer t\r\nCookie: JSESSIONID=s\r\nAccept: */*\r\n\r\n",
+			expected: "GET /rest HTTP/1.1\r\nHost: jira\r\nauthorization: [REDACTED]\r\nCookie: [REDACTED]\r\nAccept: */*\r\n\r\n",
+		},
+		{
+			name:     "body is kept byte for byte",
+			dump:     "POST /rest HTTP/1.1\r\nAuthorization: Basic x\r\n\r\n{\"a\":1}\r\n\r\nAuthorization: in body",
+			expected: "POST /rest HTTP/1.1\r\nAuthorization: [REDACTED]\r\n\r\n{\"a\":1}\r\n\r\nAuthorization: in body",
+		},
+		{
+			name:     "a colon in the request line is not a header",
+			dump:     "GET /a:b?Authorization:y HTTP/1.1\r\nHost: jira\r\n\r\n",
+			expected: "GET /a:b?Authorization:y HTTP/1.1\r\nHost: jira\r\n\r\n",
+		},
+		{
+			name:     "set-cookie in a response is redacted",
+			dump:     "HTTP/1.1 200 OK\r\nSet-Cookie: JSESSIONID=s; Path=/\r\nContent-Type: application/json\r\n\r\n",
+			expected: "HTTP/1.1 200 OK\r\nSet-Cookie: [REDACTED]\r\nContent-Type: application/json\r\n\r\n",
+		},
+		{
+			name:     "empty dump",
+			dump:     "",
+			expected: "",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.expected, string(redactHeaders([]byte(tc.dump))))
+		})
+	}
 }
