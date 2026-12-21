@@ -33,6 +33,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Go
+        id: setup-go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           # Lint and test on the toolchain the release builds use; a floating
@@ -54,42 +55,57 @@ jobs:
           # instead, which differs from it only by the pull request's own diff.
           cache: false
 
-      - name: Restore Go build and module cache
+      - name: Resolve pinned linter version
+        id: linter
+        run: echo "version=$(make -s golangci-lint-version)" >> "$GITHUB_OUTPUT"
+
+      # golangci-lint's analysis cache rides with the Go caches, so it follows
+      # the source like they do. In an entry of its own keyed by go.sum, it was
+      # saved once per dependency change and then only grew staler, and the
+      # linter re-analysed every package edited since. The linter version is in
+      # the key because a new linter cannot use the old one's results.
+      - name: Restore Go build, module and lint caches
         id: gocache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             .gocache
             ~/go/pkg/mod
-          key: go-lint-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.mod', 'go.sum') }}-${{ github.sha }}
+            ~/.cache/golangci-lint
+          key: go-lint-${{ runner.os }}-${{ runner.arch }}-${{ steps.linter.outputs.version }}-${{ hashFiles('go.mod', 'go.sum') }}-${{ github.sha }}
           restore-keys: |
-            go-lint-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.mod', 'go.sum') }}-
-            go-lint-${{ runner.os }}-${{ runner.arch }}-
+            go-lint-${{ runner.os }}-${{ runner.arch }}-${{ steps.linter.outputs.version }}-${{ hashFiles('go.mod', 'go.sum') }}-
+            go-lint-${{ runner.os }}-${{ runner.arch }}-${{ steps.linter.outputs.version }}-
 
-      - name: Resolve pinned linter version
-        id: linter
-        run: echo "version=$(make -s golangci-lint-version)" >> "$GITHUB_OUTPUT"
-
-      - name: Cache golangci-lint
+      # Keyed by the Go version too: the Makefile builds the linter with our
+      # toolchain because it refuses to typecheck a newer language version
+      # than its own, and a binary restored across a Go upgrade would be one.
+      - name: Cache golangci-lint binary
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: |
-            bin/golangci-lint
-            ~/.cache/golangci-lint
-          key: golangci-${{ runner.os }}-${{ runner.arch }}-${{ steps.linter.outputs.version }}-${{ hashFiles('**/go.sum', '.golangci.yml') }}
-          restore-keys: |
-            golangci-${{ runner.os }}-${{ runner.arch }}-${{ steps.linter.outputs.version }}-
+          path: bin/golangci-lint
+          key: golangci-bin-${{ runner.os }}-${{ runner.arch }}-${{ steps.linter.outputs.version }}-go${{ steps.setup-go.outputs.go-version }}
+
+      - name: Install golangci-lint
+        env:
+          # Building the linter downloads and compiles a few hundred modules
+          # the lint itself never reads. In the workspace caches they would be
+          # saved along with them, more than doubling the entry.
+          GOCACHE: ${{ runner.temp }}/golangci-lint-build/cache
+          GOMODCACHE: ${{ runner.temp }}/golangci-lint-build/mod
+        run: make golangci-lint-install
 
       - name: Run linter
         run: make lint
 
-      - name: Save Go build and module cache
+      - name: Save Go build, module and lint caches
         if: github.event_name == 'push' && steps.gocache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             .gocache
             ~/go/pkg/mod
+            ~/.cache/golangci-lint
           key: ${{ steps.gocache.outputs.cache-primary-key }}
 
   test:
