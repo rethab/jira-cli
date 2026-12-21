@@ -39,13 +39,21 @@ jobs:
           # job here races to save one entry and the fastest wins, leaving the
           # rest to restore artifacts they cannot use. Hence a per-job cache
           # below, keyed by what the job actually compiles. The trailing SHA
-          # makes every run save, so the cache follows the source instead of
-          # freezing at the first run; restore falls back to the newest entry
-          # for the same dependencies.
+          # makes every push to main save, so the cache follows the source
+          # instead of freezing at the first run; restore falls back to the
+          # newest entry for the same dependencies.
+          #
+          # Pull requests restore but never save. Their entries are scoped to
+          # the pull request, so nothing else could restore them, yet each one
+          # is hundreds of megabytes that take 5 to 25 seconds to compress and
+          # upload, and they crowd main's entries out of the repository's
+          # cache quota. A pull request's later pushes restore main's entry
+          # instead, which differs from it only by the pull request's own diff.
           cache: false
 
-      - name: Cache Go build and module cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore Go build and module cache
+        id: gocache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             .gocache
@@ -72,6 +80,15 @@ jobs:
       - name: Run linter
         run: make lint
 
+      - name: Save Go build and module cache
+        if: github.event_name == 'push' && steps.gocache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .gocache
+            ~/go/pkg/mod
+          key: ${{ steps.gocache.outputs.cache-primary-key }}
+
   test:
     runs-on: ubuntu-latest
     steps:
@@ -86,8 +103,9 @@ jobs:
           go-version-file: 'go.mod'
           cache: false
 
-      - name: Cache Go build and module cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore Go build and module cache
+        id: gocache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             .gocache
@@ -116,6 +134,15 @@ jobs:
           name: coverage
           path: coverage.out
           if-no-files-found: error
+
+      - name: Save Go build and module cache
+        if: github.event_name == 'push' && steps.gocache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .gocache
+            ~/go/pkg/mod
+          key: ${{ steps.gocache.outputs.cache-primary-key }}
 
   # Releases cross-compile for seven targets, but only three of them can fail
   # on their own: with cgo off, most 64-bit unix targets type-check exactly
@@ -147,8 +174,9 @@ jobs:
           go-version-file: 'go.mod'
           cache: false
 
-      - name: Cache Go build and module cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore Go build and module cache
+        id: gocache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             .gocache
@@ -163,3 +191,12 @@ jobs:
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
         run: go build ./...
+
+      - name: Save Go build and module cache
+        if: github.event_name == 'push' && steps.gocache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .gocache
+            ~/go/pkg/mod
+          key: ${{ steps.gocache.outputs.cache-primary-key }}
