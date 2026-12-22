@@ -3,6 +3,25 @@
 This repository is a fork of [ankitpokhrel/jira-cli](https://github.com/ankitpokhrel/jira-cli). It carries fixes and
 features that upstream hasn't merged, and publishes its own releases.
 
+## GitHub account
+
+This section is for the maintainer, `rethab`: it applies when `gh auth status` lists that account, and always in
+maintainer skills such as `api-gap`. Contributors use their own account and can skip it.
+
+Only ever act on GitHub as `rethab`. The maintainer's machines are logged in to other accounts too, and the active `gh`
+account is machine-wide, so another session can change it at any time. A wrong account doesn't always fail: on a
+public repository, a comment or an issue simply appears under the wrong name.
+
+Check the account in the same command as every `gh` call that changes something (PR, comment, issue, merge, release),
+so the call doesn't run as anyone else:
+
+```sh
+gh auth switch --user rethab && [ "$(gh api user --jq .login)" = rethab ] && gh pr create ...
+```
+
+If the check fails, stop and tell the user. Never fall back to another account. Agents started by a skill
+follow the same rule. `git` itself doesn't need it.
+
 ## Pull requests
 
 Open PRs against this fork, never against upstream. `gh` can default to the parent repository of a fork, so always

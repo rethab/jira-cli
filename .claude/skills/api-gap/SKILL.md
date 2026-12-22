@@ -5,6 +5,9 @@ description: Take a claim that the Jira REST API can do something this CLI can't
 
 # api-gap: from "the API can do it" to a release
 
+This skill is for the maintainer (`rethab`) only, because it merges and releases. If `gh auth status` doesn't list
+`rethab`, say so and stop.
+
 You are the orchestrator. Agents do the heavy work; you pass state between them, enforce the gates, and own the
 outward-facing steps at the end (merge, tag). The pipeline is deliberately split across fresh agents. The Opus
 investigator judges the claim without being invested in an implementation, and the Opus reviewer reads code it
@@ -13,8 +16,9 @@ didn't write. Don't collapse stages into one agent, and don't do an agent's job 
 Repository facts every stage relies on (all from `CLAUDE.md`, which each agent should read too):
 
 - Fork of `ankitpokhrel/jira-cli`. PRs go to `rethab/jira-cli`, always with `--repo rethab/jira-cli --base main`.
-- `gh` errors or 404s usually mean the wrong account: `gh auth switch --user rethab`. The machine is also logged in
-  to a work account, so never act on GitHub as anyone but `rethab`.
+- Never act on GitHub as anyone but `rethab`. The machine is also logged in to a work account. Put the account check
+  from "GitHub account" in `CLAUDE.md` in front of every `gh` call that changes something, including the merge in
+  Stage 4. `gh` errors or 404s on reads usually mean the wrong account too: `gh auth switch --user rethab`.
 
 ## Private input and instance details
 
@@ -60,8 +64,8 @@ It ends with `VERDICT: REJECT` or `VERDICT: ACCEPT` and the absolute path of a p
   answer. If the user disagrees and adds new information, run Stage 1 again with that information.
 - **ACCEPT**: read the plan file yourself, check that it names the API endpoints, the files to touch, the tests to
   write first, and the README bullet. Run `leak-check.sh text <plan>`, since the implementer copies from the plan.
-  On a hit, have the investigator rewrite those parts in generic terms. Then give the user a 3–5 line summary of what
-  will be built and continue.
+  On a hit, have the investigator rewrite those parts in generic terms. Then tell the user briefly what will be built
+  and continue.
 
 ## Stage 2: Implement test-first and open the PR (Sonnet)
 
@@ -92,7 +96,8 @@ Run this yourself, from the main checkout, without switching its branch:
 
 ```sh
 gh pr view <N> --repo rethab/jira-cli --json title,body,mergeable,headRefOid
-gh pr merge <N> --repo rethab/jira-cli --squash --delete-branch \
+gh auth switch --user rethab && [ "$(gh api user --jq .login)" = rethab ] && \
+  gh pr merge <N> --repo rethab/jira-cli --squash --delete-branch \
   --subject "<title> (#<N>)" --body "<PR body>"
 ```
 

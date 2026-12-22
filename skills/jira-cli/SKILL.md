@@ -78,7 +78,7 @@ When the JQL itself contains a project condition, it takes precedence over `--pr
 
 ## Safe execution
 
-- NEVER expose `JIRA_API_TOKEN` or config credentials; `--debug` redacts auth headers and cookies but prints request bodies.
+- Don't expose `JIRA_API_TOKEN` or config credentials; `--debug` redacts auth headers and cookies but prints request bodies.
 - ALWAYS confirm destructive actions and externally visible changes the user did not explicitly request.
 - Read an issue before updating it when its current state matters. Verify consequential or uncertain updates.
 - Use `jira <command> [<subcommand>] --help` for flags, requirements, and examples. Supply explicit arguments and use `--no-input` when supported.

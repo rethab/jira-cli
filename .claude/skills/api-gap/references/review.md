@@ -16,7 +16,8 @@ issue keys, board or team names, account IDs, instance-specific custom field IDs
 account other than `rethab`. Treat any such detail you find in the diff, a fixture, a commit message or the PR body
 as a review finding. Fix it with the repo's placeholders (`example.atlassian.net`, `TEST-1`, made-up IDs). Don't make
 requests to a real Jira instance. Stage explicit paths only, never `git add -A` or `git add .`. Only use `gh` as
-`rethab`.
+`rethab`: put `gh auth switch --user rethab && [ "$(gh api user --jq .login)" = rethab ] &&` in front of every `gh`
+call that changes something, in the same command. If the check fails, stop and report it. Never use another account.
 
 1. Check out the PR branch: `git fetch origin {{BRANCH}} && git switch {{BRANCH}}` (or
    `gh pr checkout {{PR}} --repo rethab/jira-cli`). If `gh` fails with auth errors or a 404, run
@@ -36,8 +37,8 @@ requests to a real Jira instance. Stage explicit paths only, never `git add -A` 
 6. Run `make ci`. It must pass.
 7. If anything changed, commit it without setting an author ("Address review findings" or something more specific).
    Run `{{LEAK_CHECK}} branch {{FORBID}}` and fix every hit before you push. If the fixes change what the PR does,
-   run `{{LEAK_CHECK}} text <file> {{FORBID}}` on the new description, then update it with
-   `gh pr edit {{PR}} --repo rethab/jira-cli --body-file <file>`.
+   run `{{LEAK_CHECK}} text <file> {{FORBID}}` on the new description, then update it with the
+   account check from above and `gh pr edit {{PR}} --repo rethab/jira-cli --body-file <file>`.
 8. Run `{{LEAK_CHECK}} pr {{PR}} {{FORBID}}`. If something already on GitHub fails it (an earlier commit, the
    PR body), fix what you can without rewriting pushed history, and report the rest.
 9. `gh pr checks {{PR}} --repo rethab/jira-cli --watch` until green. Fix failures as they come, at most three

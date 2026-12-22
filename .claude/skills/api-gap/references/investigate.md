@@ -39,7 +39,7 @@ Find out how the endpoint actually behaves. Don't rely on memory.
 - Search `internal/cmd/**` and `pkg/jira/**` for the endpoint path and related terms, and check `--help` of the
   nearest commands (`go run ./cmd/jira <cmd> --help`). Something that's already doable (another flag, `--raw`,
   `--custom`, a JQL filter) doesn't need building. Point the user at it.
-- Check upstream: `gh issue list` / `gh pr list --repo ankitpokhrel/jira-cli --search "<terms>" --state all`.
+- Check upstream (only read with `gh`, and only as `rethab`: run `gh auth switch --user rethab` first): `gh issue list` / `gh pr list --repo ankitpokhrel/jira-cli --search "<terms>" --state all`.
   If upstream has already shipped it, the fork should pick it up rather than reimplement it, so reject with that
   pointer. If an upstream issue or PR asks for it, record its number for the README `[#N]` link.
 
@@ -63,7 +63,7 @@ If rejecting, end your reply with:
 
 ```
 VERDICT: REJECT
-<2–6 lines: which check failed and the evidence (doc link, existing flag, upstream PR, design conflict)>
+<which check failed and the evidence (doc link, existing flag, upstream PR, design conflict)>
 ```
 
 If accepting, write the plan to a markdown file in your scratchpad directory (or under `$TMPDIR` if you have none)

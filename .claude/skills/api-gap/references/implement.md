@@ -24,7 +24,9 @@ requests to a real Jira instance, and never paste real responses into fixtures. 
 - Before `gh pr create` or `gh pr edit`, run `{{LEAK_CHECK}} text <body file> {{FORBID}}`.
 - On a hit, fix the content (amend or reword the unpushed commit) and run it again. If a hit is already pushed or
   posted, stop and report it. Don't rewrite pushed history yourself.
-- Only use `gh` as `rethab`. Check `gh auth status` before the first `gh` call that writes anything.
+- Only use `gh` as `rethab`. Put this in front of every `gh` call that changes something, in the same command:
+  `gh auth switch --user rethab && [ "$(gh api user --jq .login)" = rethab ] && gh ...`. If the check fails, stop and
+  report it. Never use another account.
 
 The plan is at `{{PLAN_PATH}}`. Read it fully before you start. It was written after checking the API and the
 surrounding code, so follow its design. If it turns out to be wrong in a way that matters (an endpoint behaves
@@ -49,7 +51,8 @@ report. If it can't work at all, stop and report that instead of improvising a d
 - Commit without setting an author (a global one is configured). Use a short imperative subject, like the recent
   history (`git log --oneline -10`).
 - `git push -u origin <branch>`
-- `gh pr create --repo rethab/jira-cli --base main --title "<subject>" --body-file <file>`.
+- `gh auth switch --user rethab && [ "$(gh api user --jq .login)" = rethab ] &&
+  gh pr create --repo rethab/jira-cli --base main --title "<subject>" --body-file <file>`.
   The body explains what changed and **why**, in the style of earlier PRs (`gh pr view 71 --repo rethab/jira-cli`).
   Start with the problem the user hit, then describe the change at a high level. No "Summary" or "Test Plan"
   headings, and no file-by-file list.
