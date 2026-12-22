@@ -59,6 +59,13 @@ $ jira issue edit ISSUE-1 --replace-body "Friday:Monday" --no-input
 # Write the description as an Atlassian document, sent as is (Jira Cloud only); read it with view --raw
 $ jira issue view ISSUE-1 --raw | jq '.fields.description | .content |= .[1:]' | jira issue edit ISSUE-1 --adf-body - --no-input
 
+# Set a custom field by its name in lower case with dashes, or by its id
+$ jira issue edit ISSUE-1 --custom story-points=5 --no-input
+
+# Flag an issue; use minus (-) to remove the flag, or any other option of a multi-select or checkbox field
+$ jira issue edit ISSUE-1 --custom flagged=Impediment --no-input
+$ jira issue edit ISSUE-1 --custom flagged=-Impediment --no-input
+
 # Set a multi-line custom field as an Atlassian document, sent as is (Jira Cloud only); read it with view --raw
 $ jira issue view ISSUE-1 --raw | jq '.fields.customfield_10050' > f.json && jira issue edit ISSUE-1 --custom-adf customfield_10050=f.json --no-input
 
@@ -770,7 +777,8 @@ func setFlags(cmd *cobra.Command) {
 	cmd.Flags().StringArray("fix-version", []string{}, "Add/Append release info (fixVersions)")
 	cmd.Flags().StringArray("affects-version", []string{}, "Add/Append release info (affectsVersions)")
 	cmd.Flags().StringP("original-estimate", "e", "", cmdcommon.OriginalEstimateHelp)
-	cmd.Flags().StringToString("custom", custom, "Edit custom fields")
+	cmd.Flags().StringToString("custom", custom, "Edit custom fields. Format <field>=<value>, field by id or name, eg: story-points=5; "+
+		"minus (-) before an option removes it from a multi-select or checkbox field")
 	cmd.Flags().Bool("skip-notify", false, "Do not notify watchers about the issue update")
 	cmd.Flags().Bool("allow-image-loss", false, "Replace a description even if its inline images and attachments get deleted")
 	cmd.Flags().Bool("web", false, "Open in web browser after successful update")
