@@ -46,6 +46,8 @@ func TestReleases(t *testing.T) {
 			Archived:    false,
 			Released:    true,
 			ProjectID:   1000,
+			StartDate:   "2024-01-01",
+			ReleaseDate: "2024-02-01",
 		},
 		{
 			ID:          "1001",
@@ -54,6 +56,7 @@ func TestReleases(t *testing.T) {
 			Archived:    false,
 			Released:    false,
 			ProjectID:   1000,
+			ReleaseDate: "2024-03-01",
 		},
 		{
 			ID:          "1002",
@@ -101,7 +104,7 @@ func TestCreateVersion(t *testing.T) {
 
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(201)
-		_, _ = w.Write([]byte(`{"id":"10001","name":"v1.0","description":"First release","projectId":1000,"released":true,"archived":false}`))
+		_, _ = w.Write([]byte(`{"id":"10001","name":"v1.0","description":"First release","projectId":1000,"released":true,"archived":false,"startDate":"2024-01-01","releaseDate":"2024-02-01"}`))
 	}))
 	defer server.Close()
 
@@ -122,6 +125,8 @@ func TestCreateVersion(t *testing.T) {
 		Description: "First release",
 		ProjectID:   1000,
 		Released:    true,
+		StartDate:   "2024-01-01",
+		ReleaseDate: "2024-02-01",
 	}, actual)
 
 	unexpectedStatusCode = true

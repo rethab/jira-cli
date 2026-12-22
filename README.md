@@ -83,6 +83,7 @@ PR asking for it.
 - `@[Name]` in issue, epic, and comment bodies becomes a real mention, and editing keeps existing mentions. [#407]
 - Issue URLs of your own site render as smart links on Jira Cloud.
 - `<u>text</u>` and `<ins>text</ins>` in issue, comment, and worklog bodies render as underlined text. [#988]
+- `jira release list` shows each version's start and release date.
 - `jira issue view` shows each comment's id next to its author and date, for `comment edit|delete` and `--reply-to`.
 - `jira issue link` prints the link as it reads ("A blocks B"), and its prompt and help say which issue gets which
   wording.
@@ -1389,6 +1390,8 @@ Interact with releases (project versions).
 Ensure the [feature is enabled](https://support.atlassian.com/jira-software-cloud/docs/enable-releases-and-versions/) on your instance.
 
 #### List
+
+The table includes each version's start and release date; for an unreleased version, the release date is the planned one.
 
 ```sh
 # List releases for default project

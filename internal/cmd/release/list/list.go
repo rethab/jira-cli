@@ -15,7 +15,7 @@ func NewCmdList() *cobra.Command {
 	return &cobra.Command{
 		Use:     "list",
 		Short:   "List lists Jira projects versions",
-		Long:    "List lists Jira projects versions that a user has access to.",
+		Long:    "List lists Jira projects versions that a user has access to, with their start and release dates.",
 		Aliases: []string{"lists", "ls"},
 		Run:     List,
 	}

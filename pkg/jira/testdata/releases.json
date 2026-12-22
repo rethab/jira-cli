@@ -5,6 +5,8 @@
         "name": "First",
         "archived": false,
         "released": true,
+        "startDate": "2024-01-01",
+        "releaseDate": "2024-02-01",
         "projectId": 1000
     },
     {
@@ -13,6 +15,7 @@
         "name": "Second",
         "archived": false,
         "released": false,
+        "releaseDate": "2024-03-01",
         "projectId": 1000
     },
     {
