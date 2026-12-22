@@ -3,7 +3,7 @@ package jira
 import (
 	"context"
 	"net/url"
-	"strings"
+	"regexp"
 	"time"
 )
 
@@ -11,6 +11,8 @@ const (
 	notificationOperation = "NotificationFeed"
 	// afterTimestampLayout is RFC 3339 with milliseconds, the precision of the feed.
 	afterTimestampLayout = "2006-01-02T15:04:05.000Z07:00"
+	// maxEmptyPages is how many pages without notifications are followed in a row.
+	maxEmptyPages = 5
 
 	// bodyItems is selected, although the list doesn't show it, because the feed
 	// appears to leave out comments and mentions, and to return empty URLs,
@@ -65,6 +67,9 @@ const (
   }
 }`
 )
+
+// browsePath matches issues only: /browse/<KEY> also exists for projects.
+var browsePath = regexp.MustCompile(`^/browse/([A-Z][A-Z0-9_]*-[0-9]+)/?$`)
 
 // Notification is one entry of the notification feed. The JSON tags follow the
 // GraphQL API, so the raw output reads like its response.
@@ -133,11 +138,11 @@ func browseKey(link string) string {
 	if err != nil {
 		return ""
 	}
-	key, ok := strings.CutPrefix(u.Path, "/browse/")
-	if !ok {
+	match := browsePath.FindStringSubmatch(u.Path)
+	if match == nil {
 		return ""
 	}
-	return strings.TrimSuffix(key, "/")
+	return match[1]
 }
 
 type notificationPage struct {
@@ -176,6 +181,7 @@ func (c *Client) Notifications(opts NotificationOptions) ([]Notification, error)
 
 	notifications := []Notification{}
 	seen := make(map[string]bool)
+	emptyPages := 0
 
 	for {
 		var page notificationPage
@@ -193,9 +199,15 @@ func (c *Client) Notifications(opts NotificationOptions) ([]Notification, error)
 		}
 
 		// A short page doesn't mean it is the last one, and the last one may still
-		// claim that more follow.
+		// claim that more follow. An empty page can be either: the end, or a stretch
+		// that the filter left nothing of. So a few of them are followed, not all.
+		if len(feed.Nodes) == 0 {
+			emptyPages++
+		} else {
+			emptyPages = 0
+		}
 		cursor := feed.PageInfo.EndCursor
-		if !feed.PageInfo.HasNextPage || len(feed.Nodes) == 0 || cursor == "" || seen[cursor] {
+		if !feed.PageInfo.HasNextPage || emptyPages > maxEmptyPages || cursor == "" || seen[cursor] {
 			return notifications, nil
 		}
 		seen[cursor] = true

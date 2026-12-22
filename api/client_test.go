@@ -1,8 +1,6 @@
 package api
 
 import (
-	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -129,20 +127,29 @@ func TestConfiguredResponseTimeout(t *testing.T) {
 	})
 }
 
-func TestProxyNotificationsRefusesLocalInstallation(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
-		t.Errorf("unexpected request to %s", r.URL.Path)
-	}))
-	defer server.Close()
+func TestCheckNotificationsAvailable(t *testing.T) {
+	cases := []struct {
+		installation string
+		available    bool
+	}{
+		{installation: jira.InstallationTypeCloud, available: true},
+		{installation: "", available: true},
+		{installation: jira.InstallationTypeLocal, available: false},
+		{installation: " local ", available: false},
+	}
 
-	for _, installation := range []string{jira.InstallationTypeLocal, " local "} {
-		t.Run(installation, func(t *testing.T) {
+	for _, tc := range cases {
+		t.Run(tc.installation, func(t *testing.T) {
 			viper.Reset()
 			t.Cleanup(viper.Reset)
-			viper.Set("installation", installation)
+			viper.Set("installation", tc.installation)
 
-			_, err := ProxyNotifications(jira.NewClient(jira.Config{Server: server.URL}), jira.NotificationOptions{})
+			err := CheckNotificationsAvailable()
 
+			if tc.available {
+				assert.NoError(t, err)
+				return
+			}
 			assert.EqualError(t, err, "notifications are available on Jira Cloud only")
 		})
 	}

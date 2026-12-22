@@ -90,13 +90,15 @@ func list(cmd *cobra.Command, _ []string) {
 	noHeaders, err := cmd.Flags().GetBool("no-headers")
 	cmdutil.ExitIfError(err)
 
+	cmdutil.ExitIfError(api.CheckNotificationsAvailable())
+
 	client := api.DefaultClient(viper.GetBool("debug"))
 
 	notifications, err := func() ([]jira.Notification, error) {
 		s := cmdutil.Info("Fetching notifications")
 		defer s.Stop()
 
-		return api.ProxyNotifications(client, jira.NotificationOptions{Since: since, UnreadOnly: unread})
+		return client.Notifications(jira.NotificationOptions{Since: since, UnreadOnly: unread})
 	}()
 	cmdutil.ExitIfError(err)
 

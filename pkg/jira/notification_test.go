@@ -194,9 +194,27 @@ func TestNotificationsPagingEnds(t *testing.T) {
 			want:  []string{"a"},
 		},
 		{
-			name:  "empty page that claims more",
-			pages: []string{feedPage(true, "cursor-1", "a"), feedPage(true, "cursor-2")},
-			want:  []string{"a"},
+			name: "empty page before the end",
+			pages: []string{
+				feedPage(true, "cursor-1"),
+				feedPage(true, "cursor-2", "a"),
+				feedPage(true, "cursor-3"),
+				feedPage(false, "", "b"),
+			},
+			want: []string{"a", "b"},
+		},
+		{
+			name: "only empty pages that claim more",
+			pages: []string{
+				feedPage(true, "cursor-1", "a"),
+				feedPage(true, "cursor-2"),
+				feedPage(true, "cursor-3"),
+				feedPage(true, "cursor-4"),
+				feedPage(true, "cursor-5"),
+				feedPage(true, "cursor-6"),
+				feedPage(true, "cursor-7"),
+			},
+			want: []string{"a"},
 		},
 		{
 			name: "repeated cursor",
@@ -355,6 +373,36 @@ func TestNotificationsWithoutCloudID(t *testing.T) {
 	assert.ErrorContains(t, err, "404")
 }
 
+func TestNotificationsRedirectToOtherHost(t *testing.T) {
+	redirected := false
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		redirected = true
+		assert.Empty(t, r.Header.Get("Authorization"))
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	defer other.Close()
+
+	// net/http compares host names without the port, and both servers listen on 127.0.0.1.
+	otherURL := strings.Replace(other.URL, "127.0.0.1", "localhost", 1)
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/_edge/tenant_info" {
+			_, _ = io.WriteString(w, `{"cloudId":"`+testCloudID+`"}`)
+			return
+		}
+		assert.NotEmpty(t, r.Header.Get("Authorization"))
+		http.Redirect(w, r, otherURL, http.StatusTemporaryRedirect)
+	}))
+	defer server.Close()
+
+	client := NewClient(Config{Server: server.URL, Login: "person@example.com", APIToken: "secret"}, WithTimeout(3*time.Second))
+
+	_, err := client.Notifications(NotificationOptions{Since: since()})
+
+	assertUnexpectedResponse(t, err)
+	assert.True(t, redirected)
+}
+
 type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) {
@@ -410,6 +458,8 @@ func TestNotificationIssueKey(t *testing.T) {
 		{name: "falls back to the entity", content: NotificationContent{Entity: &NotificationEntity{URL: issue}}, want: "TEST-1"},
 		{name: "entity of a non-issue url", content: NotificationContent{URL: page, Entity: &NotificationEntity{URL: issue}}, want: "TEST-1"},
 		{name: "wiki page", content: NotificationContent{URL: page, Entity: &NotificationEntity{URL: page}}, want: ""},
+		{name: "project", content: NotificationContent{URL: site + "/browse/TEST"}, want: ""},
+		{name: "path below an issue", content: NotificationContent{URL: issue + "/details"}, want: ""},
 		{name: "browse further down the path", content: NotificationContent{URL: site + "/wiki/browse/TEST-1"}, want: ""},
 		{name: "unparsable url", content: NotificationContent{URL: "://"}, want: ""},
 		{name: "nothing", content: NotificationContent{}, want: ""},

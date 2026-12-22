@@ -1,12 +1,42 @@
 package list
 
 import (
+	"os"
+	"os/exec"
+	"path/filepath"
 	"testing"
 	"time"
 
+	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/rethab/jira-cli/pkg/jira"
 )
+
+// The command exits the process, so it runs in a copy of the test binary. The
+// missing certificate would fail the creation of a client, which has to come
+// after the check because it can already contact the server.
+func TestListRefusesLocalBeforeCreatingClient(t *testing.T) {
+	if caCert := os.Getenv("TEST_NOTIFICATION_CA_CERT"); caCert != "" {
+		viper.Set("installation", jira.InstallationTypeLocal)
+		viper.Set("auth_type", string(jira.AuthTypeMTLS))
+		viper.Set("mtls.ca_cert", caCert)
+
+		cmd := NewCmdNotificationList()
+		cmd.SetArgs([]string{})
+		_ = cmd.Execute()
+		return
+	}
+
+	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^"+t.Name()+"$") //nolint:gosec // Runs this test binary.
+	cmd.Env = append(os.Environ(), "TEST_NOTIFICATION_CA_CERT="+filepath.Join(t.TempDir(), "missing.pem"))
+	out, err := cmd.CombinedOutput()
+
+	var exitErr *exec.ExitError
+	require.ErrorAs(t, err, &exitErr)
+	assert.Equal(t, "Error: notifications are available on Jira Cloud only\n", string(out))
+}
 
 func TestSinceTime(t *testing.T) {
 	zone := time.FixedZone("UTC+2", 2*60*60)
