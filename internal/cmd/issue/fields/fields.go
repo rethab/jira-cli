@@ -17,7 +17,10 @@ const (
 
 Each field is shown with its id, its type, whether it is required, and the values it accepts. The values are written
 the way '--custom' takes them, so a cascading select shows one "Parent->Child" line per child. The id can be used as
-the '--custom' key, which also works for fields that 'jira init' did not pick up.`
+the '--custom' key, which also works for fields that 'jira init' did not pick up.
+
+Fields that are not on the create screen, often "Flagged" for example, are not listed. 'jira issue edit --custom' finds
+them by name all the same, eg: '--custom flagged=Impediment'.`
 	examples = `$ jira issue fields -t Problem
 
 # Only the fields a create can't do without

@@ -482,7 +482,8 @@ $ jira issue create -tProblem -s"Cascading select" --custom platform-component="
 
 To find out which fields an issue type needs, and what values they accept, use `jira issue fields`. It lists the fields
 of the create screen with their id, type, and whether they are required, followed by the allowed values written the way
-`--custom` takes them. It accepts the same `-p/--project` and `-t/--type` as `create`.
+`--custom` takes them. It accepts the same `-p/--project` and `-t/--type` as `create`. Fields that aren't on the create
+screen, often "Flagged" for example, aren't listed, but `jira issue edit --custom` finds them by name all the same.
 
 ```sh
 $ jira issue fields -t Problem
@@ -628,6 +629,11 @@ $ jira issue view ISSUE-1 --raw | jq '.fields.description | .content |= .[1:]' |
 # Set custom fields, by name or by id; cascading selects take "Parent->Child"
 # See Create for how the fields are matched and `jira issue fields` for the values a field accepts
 $ jira issue edit ISSUE-1 --custom story-points=5 --custom platform-component="Pipelines/Scripts->Release"
+
+# Flag an issue, and remove the flag again
+# Minus (-) removes an option from any multi-select or checkbox field and keeps the others
+$ jira issue edit ISSUE-1 --custom flagged=Impediment --no-input
+$ jira issue edit ISSUE-1 --custom flagged=-Impediment --no-input
 
 # Write a multi-line custom field as an Atlassian document (Jira Cloud only); read it with view --raw, change it, write it back
 $ jira issue view ISSUE-1 --raw | jq '.fields.customfield_10050' > field.json
