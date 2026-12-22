@@ -1,0 +1,27 @@
+{
+  "data": {
+    "notifications": {
+      "notificationFeed": {
+        "pageInfo": {"hasNextPage": false, "endCursor": "cursor-2"},
+        "nodes": [
+          {
+            "headNotification": {
+              "notificationId": "notification-3",
+              "timestamp": "2026-01-14T09:00:00.000Z",
+              "readState": "read",
+              "category": "watching",
+              "content": {
+                "type": "updated",
+                "message": "Person B updated a page",
+                "url": "https://example.atlassian.net/wiki/spaces/DOC/pages/1001",
+                "actor": {"displayName": "Person B"},
+                "entity": {"title": "Release checklist", "url": "https://example.atlassian.net/wiki/spaces/DOC/pages/1001"},
+                "bodyItems": []
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

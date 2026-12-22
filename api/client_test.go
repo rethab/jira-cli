@@ -1,6 +1,8 @@
 package api
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -8,6 +10,8 @@ import (
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/rethab/jira-cli/pkg/jira"
 )
 
 func TestParseResponseTimeout(t *testing.T) {
@@ -123,4 +127,23 @@ func TestConfiguredResponseTimeout(t *testing.T) {
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), `invalid timeout "-1"`)
 	})
+}
+
+func TestProxyNotificationsRefusesLocalInstallation(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		t.Errorf("unexpected request to %s", r.URL.Path)
+	}))
+	defer server.Close()
+
+	for _, installation := range []string{jira.InstallationTypeLocal, " local "} {
+		t.Run(installation, func(t *testing.T) {
+			viper.Reset()
+			t.Cleanup(viper.Reset)
+			viper.Set("installation", installation)
+
+			_, err := ProxyNotifications(jira.NewClient(jira.Config{Server: server.URL}), jira.NotificationOptions{})
+
+			assert.EqualError(t, err, "notifications are available on Jira Cloud only")
+		})
+	}
 }

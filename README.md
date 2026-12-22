@@ -55,6 +55,7 @@ PR asking for it.
 - `jira issue unlink remote`: remove a remote web link. [#1006]
 - `jira release create`: create a project version. [#1002]
 - `jira sprint remove`: move issues back to the backlog.
+- `jira notification list`: list your notifications, the feed behind the bell icon, since a given day (Cloud).
 
 **New flags**
 
@@ -1204,6 +1205,37 @@ $ jira worklog list --date 2022-01-02
 # A different user's worklogs
 $ jira worklog list --user jdoe@example.com
 ```
+
+### Notification
+
+The `notification` command shows the notifications you received.
+
+#### List
+The `list` command shows your notifications since the start of a given day, newest first: the feed behind the bell icon
+in Jira. It shows who did what, which an `issue list` of recently updated issues doesn't. Listing doesn't mark anything
+as read.
+
+```sh
+# The last 7 days
+$ jira notification list
+
+# Since the start of a given day
+$ jira notification list --since 2026-01-14
+
+# Only unread ones
+$ jira notification list --unread
+
+# JSON, including the comment bodies that the table leaves out
+$ jira notification list --raw
+```
+
+Keep these limits in mind:
+
+- Jira Cloud only. It relies on an API parameter that Atlassian doesn't document, so it may stop working.
+- The feed may be incomplete, so don't rely on it as the only record of what happened. `jira issue changelog` and
+  `jira issue comment list` show the full history of an issue.
+- It includes notifications of other Atlassian products, which have no issue key.
+- It hasn't been tried with [scoped API tokens](#scoped-api-tokens).
 
 ### Epic
 Epics are displayed in an explorer view by default. You can output the results in a table view using the `--table` flag.
