@@ -30,7 +30,7 @@ body and comments, GitHub issues or comments (fork or upstream), the merge commi
 - **Private input.** If the user hands in a file (`@GAPS.md`, a notes file, any Markdown), it's private. Read it
   yourself and give the investigator the claim in the prompt. Don't point agents at the file. It must never be staged,
   committed, or copied into the repo under another name. Agents stage explicit paths only, never `git add -A` or
-  `git add .`. Delete it only if the user asks. `GAPS.md` in the repo root is the user's usual scratch file: when it
+  `git add .`. Leave it as it is until Stage 6. `GAPS.md` in the repo root is the user's usual scratch file: when it
   isn't the input, ignore it.
 - **The gate** is `scripts/leak-check.sh` (in this skill's directory; use its absolute path in agent prompts). It
   reads the private terms from the local Jira and `gh` config at run time, so they never have to be written down
@@ -122,8 +122,19 @@ Follow the "Releases" section of `CLAUDE.md`. In short:
 5. Watch the Release and Docker runs the tag triggers to completion, then check that the GitHub release exists
    (`gh release view vX.Y.Z --repo rethab/jira-cli`).
 
+## Stage 6: Clean up the input file
+
+Only when the claim came from a file and the release is out. If the pipeline stopped earlier, or the claim was
+rejected, leave the file alone: the gap is still open and what happens to it is the user's call.
+
+- Read the file again first. Other sessions add gaps to it, so it may have changed since Stage 1.
+- Remove the section this run shipped, from its heading up to the next one, and nothing else. Keep the title, the intro
+  and every other gap, even when no gaps are left. The file isn't in git, so a wrong deletion can't be undone.
+- If only part of the claim was built, remove the section anyway and say in the report what was left out and why.
+- If the file isn't a list of gaps with one section each, don't edit it. Mention it in the report instead.
+
 ## Report
 
 Finish with a short summary: the claim, the verdict, the PR link, what the review changed, the merge commit, and the
-release version and its URL. If you stopped early, say at which stage and why, and what state things were left in
+release version and its URL, and the section removed from the input file. If you stopped early, say at which stage and why, and what state things were left in
 (open PR, pushed branch, and so on), so the user can pick up from there.
