@@ -92,11 +92,11 @@ func formatDuration(seconds int64) string {
 	return fmt.Sprintf("%dh %02dm", seconds/secondsPerHour, (seconds%secondsPerHour)/secondsPerMinute)
 }
 
-func dateOnly(started string) string {
-	if len(started) < dateLen {
-		return started
+func dateOnly(timestamp string) string {
+	if len(timestamp) < dateLen {
+		return timestamp
 	}
-	return started[:dateLen]
+	return timestamp[:dateLen]
 }
 
 // worklogComment renders a worklog comment, which Jira stores as wiki markup,

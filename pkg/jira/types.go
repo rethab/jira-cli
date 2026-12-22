@@ -46,6 +46,8 @@ type ProjectVersion struct {
 	Name        string `json:"name"`
 	ProjectID   int    `json:"projectId"`
 	Released    bool   `json:"released"`
+	StartDate   string `json:"startDate"`
+	ReleaseDate string `json:"releaseDate"`
 }
 
 // Board holds board info.

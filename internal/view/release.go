@@ -50,7 +50,10 @@ func (r Release) Render() error {
 		if d.Description != nil {
 			desc = fmt.Sprint(d.Description)
 		}
-		_, _ = fmt.Fprintf(r.writer, "%v\t%v\t%v\t%v\n", d.ID, prepareTitle(d.Name), d.Released, desc)
+		_, _ = fmt.Fprintf(
+			r.writer, "%v\t%v\t%v\t%v\t%v\t%v\n",
+			d.ID, prepareTitle(d.Name), d.Released, releaseDateCell(d.StartDate), releaseDateCell(d.ReleaseDate), desc,
+		)
 	}
 	if _, ok := r.writer.(*tabwriter.Writer); ok {
 		err := r.writer.(*tabwriter.Writer).Flush()
@@ -62,11 +65,22 @@ func (r Release) Render() error {
 	return tui.PagerOut(r.buf.String())
 }
 
+// releaseDateCell never returns an empty cell: the table is padded with tabs, so
+// in piped output a missing date would shift the next one into its column.
+func releaseDateCell(date string) string {
+	if date == "" {
+		return "-"
+	}
+	return dateOnly(date)
+}
+
 func (r Release) header() []string {
 	return []string{
 		"ID",
 		"NAME",
 		"RELEASED",
+		"START DATE",
+		"RELEASE DATE",
 		"DESCRIPTION",
 	}
 }
