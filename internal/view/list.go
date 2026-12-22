@@ -9,14 +9,14 @@ import (
 	"github.com/rethab/jira-cli/pkg/tui"
 )
 
-// ListDisplayFormat controls how the comment, attachment, worklog and notification lists are rendered.
+// ListDisplayFormat controls how the views built on listView are rendered.
 type ListDisplayFormat struct {
 	Plain     bool
 	CSV       bool
 	NoHeaders bool
 }
 
-// ListOption is a functional option to configure the comment, attachment, worklog and notification lists.
+// ListOption is a functional option to configure the views built on listView.
 type ListOption func(*listView)
 
 // WithListWriter sets the writer used for the pager-backed render.

@@ -1,7 +1,6 @@
 package list
 
 import (
-	"fmt"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -73,7 +72,7 @@ func list(cmd *cobra.Command, _ []string) {
 
 	since, err := sinceTime(value, time.Now())
 	if err != nil {
-		cmdutil.Failed("%s", err)
+		cmdutil.Failed("Invalid --since %q: expected format YYYY-MM-DD", value)
 	}
 
 	unread, err := cmd.Flags().GetBool("unread")
@@ -125,9 +124,5 @@ func sinceTime(value string, now time.Time) (time.Time, error) {
 	if value == "" {
 		value = now.In(time.Local).AddDate(0, 0, -defaultDays).Format(cmdutil.DateLayout)
 	}
-	since, err := time.ParseInLocation(cmdutil.DateLayout, value, time.Local)
-	if err != nil {
-		return time.Time{}, fmt.Errorf("Invalid --since %q: expected format YYYY-MM-DD", value) //nolint:staticcheck // Shown to the user as is.
-	}
-	return since, nil
+	return time.ParseInLocation(cmdutil.DateLayout, value, time.Local)
 }
