@@ -1231,9 +1231,12 @@ $ jira notification list --raw
 
 Keep these limits in mind:
 
-- Jira Cloud only. It relies on an API parameter that Atlassian doesn't document, so it may stop working.
-- The feed may be incomplete, so don't rely on it as the only record of what happened. `jira issue changelog` and
+- Your notification settings in Jira decide what the feed gets, separately from email. If mentions, comments,
+  assignments or field changes are missing, turn on their "In product" checkbox in Jira, under your personal
+  notification settings. That applies to new notifications only.
+- The feed went back 30 days when we tried it, so an earlier `--since` may not show more. `jira issue changelog` and
   `jira issue comment list` show the full history of an issue.
+- Jira Cloud only. It relies on an API parameter that Atlassian doesn't document, so it may stop working.
 - It includes notifications of other Atlassian products, which have no issue key.
 - It hasn't been tried with [scoped API tokens](#scoped-api-tokens).
 

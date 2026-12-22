@@ -14,9 +14,8 @@ const (
 	// maxEmptyPages is how many pages without notifications are followed in a row.
 	maxEmptyPages = 5
 
-	// bodyItems is selected, although the list doesn't show it, because the feed
-	// appears to leave out comments and mentions, and to return empty URLs,
-	// without it.
+	// bodyItems is selected, although the list doesn't show it, for the raw
+	// output: it holds the text of a comment.
 	//
 	// flat is deprecated, but the alternative groups notifications and needs one
 	// more request per group to see who did what.

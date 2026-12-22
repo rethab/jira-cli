@@ -17,8 +17,12 @@ const (
 feed behind the bell icon in Jira. It includes notifications of other Atlassian
 products, which have no issue key. Listing doesn't mark anything as read.
 
+If mentions, comments, assignments or field changes are missing, turn on their
+"In product" checkbox in Jira, under your personal notification settings. Those
+settings decide what the feed gets, separately from email.
+
 Jira Cloud only. It relies on an API parameter that Atlassian doesn't document,
-so it may stop working, and the feed may lack some notifications.`
+so it may stop working.`
 	examples = `$ jira notification list
 
 # Since the start of a given day
