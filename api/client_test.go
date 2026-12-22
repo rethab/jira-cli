@@ -8,6 +8,8 @@ import (
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/rethab/jira-cli/pkg/jira"
 )
 
 func TestParseResponseTimeout(t *testing.T) {
@@ -123,4 +125,32 @@ func TestConfiguredResponseTimeout(t *testing.T) {
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), `invalid timeout "-1"`)
 	})
+}
+
+func TestCheckNotificationsAvailable(t *testing.T) {
+	cases := []struct {
+		installation string
+		available    bool
+	}{
+		{installation: jira.InstallationTypeCloud, available: true},
+		{installation: "", available: true},
+		{installation: jira.InstallationTypeLocal, available: false},
+		{installation: " local ", available: false},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.installation, func(t *testing.T) {
+			viper.Reset()
+			t.Cleanup(viper.Reset)
+			viper.Set("installation", tc.installation)
+
+			err := CheckNotificationsAvailable()
+
+			if tc.available {
+				assert.NoError(t, err)
+				return
+			}
+			assert.EqualError(t, err, "notifications are available on Jira Cloud only")
+		})
+	}
 }

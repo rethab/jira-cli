@@ -1,0 +1,43 @@
+{
+  "data": {
+    "notifications": {
+      "notificationFeed": {
+        "pageInfo": {"hasNextPage": true, "endCursor": "cursor-1"},
+        "nodes": [
+          {
+            "headNotification": {
+              "notificationId": "notification-1",
+              "timestamp": "2026-01-15T10:30:00.000Z",
+              "readState": "unread",
+              "category": "direct",
+              "content": {
+                "type": "mentioned",
+                "message": "Person A mentioned you",
+                "url": "https://example.atlassian.net/browse/TEST-1?focusedCommentId=10042",
+                "actor": {"displayName": "Person A"},
+                "entity": {"title": "Fix the login page", "url": "https://example.atlassian.net/browse/TEST-1"},
+                "bodyItems": [{"document": {"format": "ADF", "data": "{\"type\":\"doc\",\"version\":1,\"content\":[]}"}}]
+              }
+            }
+          },
+          {
+            "headNotification": {
+              "notificationId": "notification-2",
+              "timestamp": "2026-01-14T16:05:12.000Z",
+              "readState": "read",
+              "category": "direct",
+              "content": {
+                "type": "created",
+                "message": "An announcement",
+                "url": null,
+                "actor": {"displayName": null},
+                "entity": null,
+                "bodyItems": null
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

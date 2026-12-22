@@ -16,6 +16,7 @@ import (
 	"github.com/rethab/jira-cli/internal/cmd/issue"
 	"github.com/rethab/jira-cli/internal/cmd/man"
 	"github.com/rethab/jira-cli/internal/cmd/me"
+	"github.com/rethab/jira-cli/internal/cmd/notification"
 	"github.com/rethab/jira-cli/internal/cmd/open"
 	"github.com/rethab/jira-cli/internal/cmd/project"
 	"github.com/rethab/jira-cli/internal/cmd/release"
@@ -140,6 +141,7 @@ func addChildCommands(cmd *cobra.Command) {
 		version.NewCmdVersion(),
 		release.NewCmdRelease(),
 		worklog.NewCmdWorklog(),
+		notification.NewCmdNotification(),
 		man.NewCmdMan(),
 	)
 }

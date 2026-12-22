@@ -369,3 +369,13 @@ func ProxyWatchIssue(c *jira.Client, key string, user *jira.User) error {
 	}
 	return c.WatchIssue(key, assignee)
 }
+
+// CheckNotificationsAvailable returns an error if the configured installation
+// has no notification feed, which only Jira Cloud does. Call it before creating
+// a client: with cf-access, creating one already contacts the server.
+func CheckNotificationsAvailable() error {
+	if strings.EqualFold(strings.TrimSpace(viper.GetString("installation")), jira.InstallationTypeLocal) {
+		return errors.New("notifications are available on Jira Cloud only")
+	}
+	return nil
+}
