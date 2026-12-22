@@ -262,37 +262,58 @@ func TestSingleLine(t *testing.T) {
 	assert.Equal(t, "unchanged", SingleLine("unchanged"))
 }
 
-func TestStdinChecks(t *testing.T) {
-	pipeReader, pipeWriter, err := os.Pipe()
-	assert.NoError(t, err)
-	t.Cleanup(func() { _ = pipeReader.Close(); _ = pipeWriter.Close() })
-
-	file, err := os.CreateTemp(t.TempDir(), "stdin")
-	assert.NoError(t, err)
-	t.Cleanup(func() { _ = file.Close() })
-
-	devNull, err := os.Open(os.DevNull)
-	assert.NoError(t, err)
-	t.Cleanup(func() { _ = devNull.Close() })
+func TestStdinBehavior(t *testing.T) {
+	originalStdin := os.Stdin
+	t.Cleanup(func() { os.Stdin = originalStdin })
 
 	cases := []struct {
 		name         string
-		stdin        *os.File
+		stdin        func(*testing.T) *os.File
 		expectedData bool
 	}{
-		{name: "pipe", stdin: pipeReader, expectedData: true},
-		{name: "regular file", stdin: file, expectedData: true},
-		// No data to read, but still no terminal: commands must not prompt.
-		{name: "null device", stdin: devNull, expectedData: false},
+		{
+			name: "pipe",
+			stdin: func(t *testing.T) *os.File {
+				r, w, err := os.Pipe()
+				assert.NoError(t, err)
+
+				t.Cleanup(func() {
+					_ = r.Close()
+					_ = w.Close()
+				})
+				return r
+			},
+			expectedData: true,
+		},
+		{
+			name: "regular file",
+			stdin: func(t *testing.T) *os.File {
+				f, err := os.CreateTemp(t.TempDir(), "stdin")
+				assert.NoError(t, err)
+
+				t.Cleanup(func() { _ = f.Close() })
+				return f
+			},
+			expectedData: true,
+		},
+		{
+			name: "null device",
+			stdin: func(t *testing.T) *os.File {
+				devNull, err := os.Open(os.DevNull)
+				assert.NoError(t, err)
+
+				t.Cleanup(func() { _ = devNull.Close() })
+				return devNull
+			},
+			expectedData: false,
+		},
 	}
 
-	origStdin := os.Stdin
-	t.Cleanup(func() { os.Stdin = origStdin })
-
 	for _, tc := range cases {
-		os.Stdin = tc.stdin
-
-		assert.Equal(t, tc.expectedData, StdinHasData(), tc.name)
-		assert.False(t, StdinIsTerminal(), tc.name)
+		t.Run(tc.name, func(t *testing.T) {
+			os.Stdin = tc.stdin(t)
+			assert.False(t, StdinIsTerminal(), tc.name)
+			assert.Equal(t, tc.expectedData, StdinHasData(), tc.name)
+		})
 	}
 }
