@@ -5,6 +5,9 @@ description: Take a claim that the Jira REST API can do something this CLI can't
 
 # api-gap: from "the API can do it" to a release
 
+This skill is for the maintainer (`rethab`) only, because it merges and releases. If `gh auth status` doesn't list
+`rethab`, say so and stop.
+
 You are the orchestrator. Agents do the heavy work; you pass state between them, enforce the gates, and own the
 outward-facing steps at the end (merge, tag). The pipeline is deliberately split across fresh agents. The Opus
 investigator judges the claim without being invested in an implementation, and the Opus reviewer reads code it
