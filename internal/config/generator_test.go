@@ -243,3 +243,53 @@ func TestConfigureCloudTokenTypeDoesNotPrompt(t *testing.T) {
 		})
 	}
 }
+
+func TestConfigureCloudTokenTypePromptsOnlyIfNeeded(t *testing.T) {
+	allFlags := JiraCLIConfig{
+		Installation: "cloud",
+		Server:       "https://acme.atlassian.net",
+		Login:        "person@example.com",
+		Project:      "TEST",
+		Board:        "None",
+	}
+
+	cases := []struct {
+		name    string
+		change  func(*JiraCLIConfig)
+		prompts bool
+	}{
+		{name: "all flags", change: func(*JiraCLIConfig) {}},
+		{name: "gateway server", change: func(c *JiraCLIConfig) {
+			*c = JiraCLIConfig{Server: "https://api.atlassian.com/ex/jira/abc-123"}
+		}},
+		{name: "no installation", change: func(c *JiraCLIConfig) { c.Installation = "" }, prompts: true},
+		{name: "no server", change: func(c *JiraCLIConfig) { c.Server = "" }, prompts: true},
+		{name: "no login", change: func(c *JiraCLIConfig) { c.Login = "" }, prompts: true},
+		{name: "no project", change: func(c *JiraCLIConfig) { c.Project = "" }, prompts: true},
+		{name: "no board", change: func(c *JiraCLIConfig) { c.Board = "" }, prompts: true},
+	}
+
+	// A closed stdin makes the prompt fail, also if the tests run in a terminal.
+	stdin := os.Stdin
+	t.Cleanup(func() { os.Stdin = stdin })
+	closed, err := os.Open(os.DevNull)
+	assert.NoError(t, err)
+	assert.NoError(t, closed.Close())
+	os.Stdin = closed
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := allFlags
+			tc.change(&cfg)
+			gen := NewJiraCLIConfigGenerator(&cfg)
+			gen.value.installation = jira.InstallationTypeCloud
+
+			err := gen.configureCloudTokenType(true)
+			if tc.prompts {
+				assert.Error(t, err)
+			} else {
+				assert.NoError(t, err)
+			}
+		})
+	}
+}

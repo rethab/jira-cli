@@ -187,7 +187,8 @@ jira init --installation cloud --server https://<site>.atlassian.net --login you
 
 The gateway URL is saved as `server`, and your site URL as `browse_server`, so links printed or opened by the tool
 (e.g. `jira open`) still point to your site. For a regular API token, choose `Classic` or pass `--scoped-token=false`.
-Without a terminal to ask in, `jira init` assumes a regular token unless you pass `--scoped-token`.
+`jira init` doesn't ask, and assumes a regular token, if it has no terminal or if you pass `--installation`, `--server`,
+`--login`, `--project` and `--board`.
 
 If you keep the token in `~/.netrc`, the entry's `machine` can be `api.atlassian.com` or your site's host. If there is an
 entry for both, `api.atlassian.com` is used.
