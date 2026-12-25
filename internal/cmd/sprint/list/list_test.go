@@ -335,6 +335,8 @@ func (tfp *testFlagParser) GetUint(string) (uint, error) { return 100, nil }
 
 func (tfp *testFlagParser) Set(string, string) error { return nil }
 
+func (tfp *testFlagParser) Changed(string) bool { return false }
+
 // The expectations are on the compiled query rather than on the raw JQL param
 // because the interesting part happens downstream: jql.Raw has to recognize
 // the project keyword in the combined clause and drop the default project

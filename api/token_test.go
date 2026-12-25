@@ -1,6 +1,8 @@
 package api
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
@@ -26,7 +28,10 @@ func TestMain(m *testing.M) {
 	// in the netrc at all as far as GetAPIToken can tell.
 	netrcFile := filepath.Join(dir, "netrc")
 	data := "machine jira.example.com login netrc@example.com password netrc-token\n" +
-		"machine jira.example.com login nopass@example.com\n"
+		"machine jira.example.com login nopass@example.com\n" +
+		"machine api.atlassian.com login both@example.com password gateway-token\n" +
+		"machine acme.atlassian.net login both@example.com password site-token\n" +
+		"machine acme.atlassian.net login site@example.com password site-token\n"
 	if err := os.WriteFile(netrcFile, []byte(data), 0o600); err != nil {
 		panic(err)
 	}
@@ -105,6 +110,85 @@ func TestGetAPIToken(t *testing.T) {
 
 			got := GetAPIToken(jira.Config{Server: server, Login: tt.login, APIToken: tt.explicit})
 
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
+func TestGetAPITokenWithBrowseServer(t *testing.T) {
+	const (
+		gateway = "https://api.atlassian.com/ex/jira/abc-123"
+		site    = "https://acme.atlassian.net"
+	)
+
+	tests := []struct {
+		name         string
+		login        string
+		browseServer string
+		want         string
+	}{
+		{name: "falls back to the site", login: "site@example.com", browseServer: site, want: "site-token"},
+		{name: "gateway entry before the site", login: "both@example.com", browseServer: site, want: "gateway-token"},
+		{name: "no site", login: "site@example.com", want: ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			viper.Reset()
+			t.Cleanup(viper.Reset)
+			keyring.MockInit()
+
+			got := GetAPIToken(jira.Config{Server: gateway, BrowseServer: tt.browseServer, Login: tt.login})
+
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
+func TestClientBrowseServer(t *testing.T) {
+	tests := []struct {
+		name           string
+		explicitServer bool
+		want           string
+	}{
+		{name: "configured server uses the site's netrc entry", want: "site-token"},
+		{
+			// `jira init` over an existing config must not send that site's token elsewhere.
+			name:           "explicit server doesn't",
+			explicitServer: true,
+			want:           "",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			viper.Reset()
+			jiraClient = nil
+			t.Cleanup(func() {
+				viper.Reset()
+				jiraClient = nil
+			})
+			keyring.MockInit()
+
+			var got string
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				_, got, _ = r.BasicAuth()
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(`{}`))
+			}))
+			defer server.Close()
+
+			viper.Set("server", server.URL)
+			viper.Set("browse_server", "https://acme.atlassian.net")
+			viper.Set("login", "site@example.com")
+
+			var config jira.Config
+			if tt.explicitServer {
+				config.Server = server.URL
+			}
+
+			_, err := Client(config).Me()
+			require.NoError(t, err)
 			assert.Equal(t, tt.want, got)
 		})
 	}

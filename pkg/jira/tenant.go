@@ -37,9 +37,11 @@ func FetchCloudID(client *http.Client, site string) (string, error) {
 	if err := json.NewDecoder(res.Body).Decode(&info); err != nil {
 		return "", fmt.Errorf("decoding response from %s: %w", endpoint, err)
 	}
-	if info.CloudID == "" {
+
+	cloudID := strings.TrimSpace(info.CloudID)
+	if cloudID == "" {
 		return "", fmt.Errorf("response from %s contains no cloud ID", endpoint)
 	}
 
-	return info.CloudID, nil
+	return cloudID, nil
 }

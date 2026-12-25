@@ -37,12 +37,14 @@ func Client(config jira.Config) *jira.Client {
 
 	if config.Server == "" {
 		config.Server = viper.GetString("server")
+		// Only the configured server has this site. `jira init` passes its own
+		// server while the config it is about to replace is still loaded.
+		if config.BrowseServer == "" {
+			config.BrowseServer = viper.GetString("browse_server")
+		}
 	}
 	if config.Installation == "" {
 		config.Installation = viper.GetString("installation")
-	}
-	if config.BrowseServer == "" {
-		config.BrowseServer = viper.GetString("browse_server")
 	}
 	if config.Login == "" {
 		config.Login = viper.GetString("login")
@@ -136,8 +138,12 @@ func GetAPIToken(config jira.Config) string {
 		return apiToken
 	}
 
-	if netrcConfig, _ := netrc.Read(config.Server, config.Login); netrcConfig != nil && netrcConfig.Password != "" {
-		return netrcConfig.Password
+	// Server comes first, so that falling back to the site never changes which
+	// entry an existing setup resolves to.
+	for _, server := range []string{config.Server, config.BrowseServer} {
+		if netrcConfig, _ := netrc.Read(server, config.Login); netrcConfig != nil && netrcConfig.Password != "" {
+			return netrcConfig.Password
+		}
 	}
 
 	if secret, _ := keyring.Get("jira-cli", config.Login); secret != "" {

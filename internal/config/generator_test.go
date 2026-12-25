@@ -109,7 +109,7 @@ func TestUseScopedTokenServer(t *testing.T) {
 	}))
 	defer site.Close()
 
-	gen := NewJiraCLIConfigGenerator(&JiraCLIConfig{ScopedToken: true})
+	gen := NewJiraCLIConfigGenerator(&JiraCLIConfig{ScopedToken: new(true)})
 	gen.value.server = site.URL + "/jira/your-work"
 
 	assert.NoError(t, gen.useScopedTokenServer(site.Client()))
@@ -123,7 +123,7 @@ func TestUseScopedTokenServerReturnsLookupError(t *testing.T) {
 	}))
 	defer site.Close()
 
-	gen := NewJiraCLIConfigGenerator(&JiraCLIConfig{ScopedToken: true})
+	gen := NewJiraCLIConfigGenerator(&JiraCLIConfig{ScopedToken: new(true)})
 	gen.value.server = site.URL
 
 	err := gen.useScopedTokenServer(site.Client())
@@ -133,7 +133,7 @@ func TestUseScopedTokenServerReturnsLookupError(t *testing.T) {
 }
 
 func TestUseScopedTokenServerKeepsGatewayServer(t *testing.T) {
-	gen := NewJiraCLIConfigGenerator(&JiraCLIConfig{ScopedToken: true})
+	gen := NewJiraCLIConfigGenerator(&JiraCLIConfig{ScopedToken: new(true)})
 	gen.value.server = "https://api.atlassian.com/ex/jira/abc-123"
 
 	assert.NoError(t, gen.useScopedTokenServer(&http.Client{Transport: failingTransport{}}))
@@ -142,10 +142,12 @@ func TestUseScopedTokenServerKeepsGatewayServer(t *testing.T) {
 }
 
 func TestUseScopedTokenServerRejectsInvalidURL(t *testing.T) {
-	gen := NewJiraCLIConfigGenerator(&JiraCLIConfig{ScopedToken: true})
-	gen.value.server = "acme.atlassian.net"
+	for _, server := range []string{"acme.atlassian.net", "ftp://acme.atlassian.net", "https://"} {
+		gen := NewJiraCLIConfigGenerator(&JiraCLIConfig{ScopedToken: new(true)})
+		gen.value.server = server
 
-	assert.ErrorContains(t, gen.useScopedTokenServer(&http.Client{Transport: failingTransport{}}), "not a valid server URL")
+		assert.ErrorContains(t, gen.useScopedTokenServer(&http.Client{Transport: failingTransport{}}), "not a valid server URL")
+	}
 }
 
 func TestCloudIDLookupClientHonoursInsecure(t *testing.T) {
@@ -155,7 +157,7 @@ func TestCloudIDLookupClientHonoursInsecure(t *testing.T) {
 	defer site.Close()
 
 	for _, insecure := range []bool{false, true} {
-		gen := NewJiraCLIConfigGenerator(&JiraCLIConfig{ScopedToken: true, Insecure: insecure})
+		gen := NewJiraCLIConfigGenerator(&JiraCLIConfig{ScopedToken: new(true), Insecure: insecure})
 		gen.value.server = site.URL
 
 		err := gen.useScopedTokenServer(gen.cloudIDLookupClient())
@@ -206,7 +208,38 @@ func TestWriteBrowseServer(t *testing.T) {
 }
 
 func TestConfigureInstallationTypeRejectsScopedTokenForLocal(t *testing.T) {
-	gen := NewJiraCLIConfigGenerator(&JiraCLIConfig{Installation: "local", ScopedToken: true})
+	gen := NewJiraCLIConfigGenerator(&JiraCLIConfig{Installation: "local", ScopedToken: new(true)})
 
 	assert.ErrorIs(t, gen.configureInstallationType(), ErrScopedTokenLocal)
+}
+
+func TestConfigureInstallationTypeAcceptsDisabledScopedTokenForLocal(t *testing.T) {
+	gen := NewJiraCLIConfigGenerator(&JiraCLIConfig{Installation: "local", ScopedToken: new(false)})
+
+	assert.NoError(t, gen.configureInstallationType())
+}
+
+// The prompt fails without a terminal, so no error means that nothing was asked.
+func TestConfigureCloudTokenTypeDoesNotPrompt(t *testing.T) {
+	cases := []struct {
+		name         string
+		installation string
+		interactive  bool
+		scopedToken  *bool
+	}{
+		{name: "stdin is not a terminal", installation: jira.InstallationTypeCloud},
+		{name: "local installation", installation: jira.InstallationTypeLocal, interactive: true},
+		{name: "--scoped-token", installation: jira.InstallationTypeCloud, interactive: true, scopedToken: new(true)},
+		{name: "--scoped-token=false", installation: jira.InstallationTypeCloud, interactive: true, scopedToken: new(false)},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			gen := NewJiraCLIConfigGenerator(&JiraCLIConfig{ScopedToken: tc.scopedToken})
+			gen.value.installation = tc.installation
+
+			assert.NoError(t, gen.configureCloudTokenType(tc.interactive))
+			assert.Equal(t, tc.scopedToken, gen.usrCfg.ScopedToken)
+		})
+	}
 }
