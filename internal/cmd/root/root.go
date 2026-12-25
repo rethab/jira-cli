@@ -161,8 +161,9 @@ func cmdRequireToken(cmd string) bool {
 
 func checkForJiraToken(server string, login string) {
 	if api.GetAPIToken(jira.Config{
-		Server: server,
-		Login:  login,
+		Server:       server,
+		BrowseServer: viper.GetString("browse_server"),
+		Login:        login,
 	}) != "" {
 		return
 	}

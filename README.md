@@ -74,7 +74,6 @@ PR asking for it.
 - `jira issue list --plain --columns`: print only the requested columns, without forcing `KEY`. [#747]
 - `jira sprint list --board`: list sprints of another board. [#847]
 - `jira project list --raw`: print the API response, including project ids. [#885]
-- `jira init --scoped-token`: use scoped API tokens on Jira Cloud. [#850]
 - `--custom` takes cascading selects (`Parent->Child`) [#949] and field ids, finds fields added after `jira init`, and
   rejects unknown keys.
 
@@ -100,7 +99,6 @@ The fork also fixes a number of open upstream bugs; see the [commit history](htt
 [#747]: https://github.com/ankitpokhrel/jira-cli/issues/747
 [#801]: https://github.com/ankitpokhrel/jira-cli/pull/801
 [#847]: https://github.com/ankitpokhrel/jira-cli/issues/847
-[#850]: https://github.com/ankitpokhrel/jira-cli/issues/850
 [#873]: https://github.com/ankitpokhrel/jira-cli/pull/873
 [#885]: https://github.com/ankitpokhrel/jira-cli/issues/885
 [#908]: https://github.com/ankitpokhrel/jira-cli/pull/908
@@ -180,27 +178,32 @@ Atlassian also lets you create an [API token with scopes](https://support.atlass
 for example a read-only token. Unlike a regular token, a scoped token is rejected by your site URL
 (`https://<site>.atlassian.net`) and only works through the Atlassian API gateway, `https://api.atlassian.com/ex/jira/<cloudId>`.
 
-Pass `--scoped-token` to `jira init` and the cloud ID is looked up for you:
+`jira init` asks for the API token type if you select `Cloud`. Choose `Scoped`, or pass `--scoped-token`, and the cloud
+ID is looked up for you:
 
 ```sh
 jira init --installation cloud --server https://<site>.atlassian.net --login you@example.com --scoped-token
 ```
 
 The gateway URL is saved as `server`, and your site URL as `browse_server`, so links printed or opened by the tool
-(e.g. `jira open`) still point to your site. Regular API tokens should not use this flag.
+(e.g. `jira open`) still point to your site. For a regular API token, choose `Classic` or pass `--scoped-token=false`.
+`jira init` doesn't ask, and assumes a regular token, if it has no terminal or if you pass `--installation`, `--server`,
+`--login`, `--project` and `--board`.
 
-If you keep the token in `~/.netrc`, the entry's `machine` must be `api.atlassian.com`, since that is now the server host.
+If you keep the token in `~/.netrc`, use `api.atlassian.com` as the entry's `machine`. An entry for your site's host
+works too, but only if there is no token for `api.atlassian.com` or in the keyring.
 
 If you already know your cloud ID, you can skip the lookup and pass the gateway URL as the server instead. In that case,
-also set `browse_server` in the generated config to your site URL to keep browser links working:
+also set `browse_server` in the generated config to your site URL to keep browser links working. `jira init` doesn't know
+your site then, so a `.netrc` entry has to be for `api.atlassian.com`:
 
 ```sh
 jira init --installation cloud --server https://api.atlassian.com/ex/jira/<cloudId> --login you@example.com
 ```
 
-A scoped token only allows what its scopes cover, so select scopes for the features you use, such as `read:jira-work`,
-`write:jira-work` and `read:jira-user`. Boards and sprints use the Jira Software API, which has its own scopes, such as
-`read:board-scope:jira-software` and `read:sprint:jira-software`. See Atlassian's
+A scoped token only allows what both its scopes and your Jira permissions cover, so select scopes for the features you
+use, such as `read:jira-work`, `write:jira-work` and `read:jira-user`. Boards and sprints use the Jira Software API,
+which has its own scopes, such as `read:board-scope:jira-software` and `read:sprint:jira-software`. See Atlassian's
 [Jira scopes reference](https://developer.atlassian.com/cloud/jira/platform/scopes-for-oauth-2-3LO-and-forge-apps/) and
 the scopes listed per endpoint in the [Jira Software REST API](https://developer.atlassian.com/cloud/jira/software/rest/intro/).
 

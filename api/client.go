@@ -144,6 +144,15 @@ func GetAPIToken(config jira.Config) string {
 		return secret
 	}
 
+	// The site comes last, because its entry may still hold a classic token,
+	// which the gateway rejects. Any other server is a different host that must
+	// not get the site's password.
+	if jira.IsAPIGateway(config.Server) {
+		if netrcConfig, _ := netrc.Read(config.BrowseServer, config.Login); netrcConfig != nil && netrcConfig.Password != "" {
+			return netrcConfig.Password
+		}
+	}
+
 	return ""
 }
 
