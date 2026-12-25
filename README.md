@@ -190,11 +190,12 @@ The gateway URL is saved as `server`, and your site URL as `browse_server`, so l
 `jira init` doesn't ask, and assumes a regular token, if it has no terminal or if you pass `--installation`, `--server`,
 `--login`, `--project` and `--board`.
 
-If you keep the token in `~/.netrc`, the entry's `machine` can be `api.atlassian.com` or your site's host. If there is an
-entry for both, `api.atlassian.com` is used.
+If you keep the token in `~/.netrc`, use `api.atlassian.com` as the entry's `machine`. An entry for your site's host
+works too, but only if there is no token for `api.atlassian.com` or in the keyring.
 
 If you already know your cloud ID, you can skip the lookup and pass the gateway URL as the server instead. In that case,
-also set `browse_server` in the generated config to your site URL to keep browser links working:
+also set `browse_server` in the generated config to your site URL to keep browser links working. `jira init` doesn't know
+your site then, so a `.netrc` entry has to be for `api.atlassian.com`:
 
 ```sh
 jira init --installation cloud --server https://api.atlassian.com/ex/jira/<cloudId> --login you@example.com

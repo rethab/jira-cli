@@ -13,6 +13,12 @@ type TenantInfo struct {
 	CloudID string `json:"cloudId"`
 }
 
+// IsAPIGateway reports whether server is the Atlassian API gateway, the only
+// endpoint that accepts scoped API tokens.
+func IsAPIGateway(server string) bool {
+	return strings.HasPrefix(strings.TrimSpace(server), "https://"+apiGatewayHost+apiGatewayJiraPath)
+}
+
 // FetchCloudID looks up the cloud ID of a Jira Cloud site. Scoped API tokens are only
 // accepted by the Atlassian API gateway, which addresses sites by cloud ID.
 func FetchCloudID(client *http.Client, site string) (string, error) {

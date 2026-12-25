@@ -34,9 +34,8 @@ const (
 	optionNone   = "None"
 	lineBreak    = "----------"
 
-	// gatewayServerPrefix is the Atlassian API gateway, the only endpoint that accepts scoped API tokens.
-	gatewayServerPrefix  = "https://api.atlassian.com/ex/jira/"
-	gatewayServerFmt     = gatewayServerPrefix + "%s"
+	// gatewayServerFmt is the Atlassian API gateway, the only endpoint that accepts scoped API tokens.
+	gatewayServerFmt     = "https://api.atlassian.com/ex/jira/%s"
 	cloudIDLookupTimeout = 15 * time.Second
 )
 
@@ -249,7 +248,7 @@ func (c *JiraCLIConfigGenerator) configureCloudTokenType(interactive bool) error
 		return nil
 	}
 	// The gateway only takes scoped tokens, so there is nothing to choose.
-	if isGatewayServer(c.usrCfg.Server) {
+	if jira.IsAPIGateway(c.usrCfg.Server) {
 		return nil
 	}
 	// Setup scripts that pass every answer as a flag must not start to wait for input.
@@ -484,7 +483,7 @@ func (c *JiraCLIConfigGenerator) cloudIDLookupClient() *http.Client {
 // useScopedTokenServer points the server at the Atlassian API gateway and keeps the site URL
 // for browser links, since scoped API tokens are rejected by the site URL itself.
 func (c *JiraCLIConfigGenerator) useScopedTokenServer(client *http.Client) error {
-	if isGatewayServer(c.value.server) {
+	if jira.IsAPIGateway(c.value.server) {
 		return nil
 	}
 
@@ -984,10 +983,6 @@ func create(file string) error {
 	defer func() { _ = f.Close() }()
 
 	return err
-}
-
-func isGatewayServer(server string) bool {
-	return strings.HasPrefix(strings.TrimSpace(server), gatewayServerPrefix)
 }
 
 func parseServerURL(server string) (*url.URL, error) {

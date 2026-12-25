@@ -1,8 +1,6 @@
 package api
 
 import (
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
@@ -123,13 +121,24 @@ func TestGetAPITokenWithBrowseServer(t *testing.T) {
 
 	tests := []struct {
 		name         string
-		login        string
+		server       string
 		browseServer string
+		login        string
+		keyring      string
 		want         string
 	}{
-		{name: "falls back to the site", login: "site@example.com", browseServer: site, want: "site-token"},
-		{name: "gateway entry before the site", login: "both@example.com", browseServer: site, want: "gateway-token"},
-		{name: "no site", login: "site@example.com", want: ""},
+		{name: "falls back to the site", server: gateway, browseServer: site, login: "site@example.com", want: "site-token"},
+		{name: "gateway entry before the site", server: gateway, browseServer: site, login: "both@example.com", want: "gateway-token"},
+		{
+			name:         "keyring before the site",
+			server:       gateway,
+			browseServer: site,
+			login:        "site@example.com",
+			keyring:      "keyring-token",
+			want:         "keyring-token",
+		},
+		{name: "no site", server: gateway, login: "site@example.com", want: ""},
+		{name: "server is not the gateway", server: "https://jira.example.com", browseServer: site, login: "site@example.com", want: ""},
 	}
 
 	for _, tt := range tests {
@@ -137,58 +146,12 @@ func TestGetAPITokenWithBrowseServer(t *testing.T) {
 			viper.Reset()
 			t.Cleanup(viper.Reset)
 			keyring.MockInit()
-
-			got := GetAPIToken(jira.Config{Server: gateway, BrowseServer: tt.browseServer, Login: tt.login})
-
-			assert.Equal(t, tt.want, got)
-		})
-	}
-}
-
-func TestClientBrowseServer(t *testing.T) {
-	tests := []struct {
-		name           string
-		explicitServer bool
-		want           string
-	}{
-		{name: "configured server uses the site's netrc entry", want: "site-token"},
-		{
-			// `jira init` over an existing config must not send that site's token elsewhere.
-			name:           "explicit server doesn't",
-			explicitServer: true,
-			want:           "",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			viper.Reset()
-			jiraClient = nil
-			t.Cleanup(func() {
-				viper.Reset()
-				jiraClient = nil
-			})
-			keyring.MockInit()
-
-			var got string
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				_, got, _ = r.BasicAuth()
-				w.Header().Set("Content-Type", "application/json")
-				_, _ = w.Write([]byte(`{}`))
-			}))
-			defer server.Close()
-
-			viper.Set("server", server.URL)
-			viper.Set("browse_server", "https://acme.atlassian.net")
-			viper.Set("login", "site@example.com")
-
-			var config jira.Config
-			if tt.explicitServer {
-				config.Server = server.URL
+			if tt.keyring != "" {
+				require.NoError(t, keyring.Set("jira-cli", tt.login, tt.keyring))
 			}
 
-			_, err := Client(config).Me()
-			require.NoError(t, err)
+			got := GetAPIToken(jira.Config{Server: tt.server, BrowseServer: tt.browseServer, Login: tt.login})
+
 			assert.Equal(t, tt.want, got)
 		})
 	}

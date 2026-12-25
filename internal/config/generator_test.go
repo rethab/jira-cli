@@ -117,6 +117,19 @@ func TestUseScopedTokenServer(t *testing.T) {
 	assert.Equal(t, site.URL, gen.value.browseServer)
 }
 
+func TestUseScopedTokenServerEscapesCloudID(t *testing.T) {
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"cloudId":"abc/../123"}`))
+	}))
+	defer site.Close()
+
+	gen := NewJiraCLIConfigGenerator(&JiraCLIConfig{ScopedToken: new(true)})
+	gen.value.server = site.URL
+
+	assert.NoError(t, gen.useScopedTokenServer(site.Client()))
+	assert.Equal(t, "https://api.atlassian.com/ex/jira/abc%2F..%2F123", gen.value.server)
+}
+
 func TestUseScopedTokenServerReturnsLookupError(t *testing.T) {
 	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
