@@ -9,6 +9,7 @@ import (
 	"github.com/spf13/viper"
 
 	"github.com/rethab/jira-cli/api"
+	apiCmd "github.com/rethab/jira-cli/internal/cmd/api"
 	"github.com/rethab/jira-cli/internal/cmd/board"
 	"github.com/rethab/jira-cli/internal/cmd/completion"
 	"github.com/rethab/jira-cli/internal/cmd/epic"
@@ -129,6 +130,7 @@ func NewCmdRoot() *cobra.Command {
 func addChildCommands(cmd *cobra.Command) {
 	cmd.AddCommand(
 		initCmd.NewCmdInit(),
+		apiCmd.NewCmdAPI(),
 		issue.NewCmdIssue(),
 		epic.NewCmdEpic(),
 		sprint.NewCmdSprint(),
