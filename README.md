@@ -1455,6 +1455,21 @@ jira board list
 ```
 </details>
 
+<details><summary>Call a Jira REST endpoint directly</summary>
+
+`jira api` sends an authenticated `GET` request to a path on the configured server and prints the response body as it
+is, for data no other command shows. It exits with an error if the status isn't 2xx.
+
+```sh
+jira api /rest/api/3/myself
+
+# Quote paths with query parameters
+jira api '/rest/api/3/issue/ISSUE-1?fields=summary,status'
+```
+
+Unlike other commands, it doesn't reject a response that isn't JSON, so an SSO or proxy login page is printed too.
+</details>
+
 ## Scripts
 Often times, you may want to use the output of the command to do something cool. However, the default interactive UI might not allow you to do that.
 The tool comes with the `--plain` flag that displays results in a simple layout that can then be manipulated from the shell script.
