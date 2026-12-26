@@ -55,7 +55,7 @@ for fields added after `jira init`.
 
 Do not guess a field name, ID, allowed value, or issue type when it is missing or inconsistent. Instead, run `jira issue fields -t TYPE`, which lists the
 fields of the create screen with their IDs and allowed values, or `jira issue transitions ISSUE-KEY`, which lists the transitions an issue can take. Otherwise,
-use another authorized source of truth, such as the Jira UI or API. Some error messages contain relevant data; for instance, when `jira issue move` fails due to an invalid transition state, it lists available
+use another authorized source of truth, such as the Jira UI or API (`jira api <endpoint>` sends an authenticated `GET` request). Some error messages contain relevant data; for instance, when `jira issue move` fails due to an invalid transition state, it lists available
 states in the error output. If everything fails, ask the user.
 
 ## Useful JQL patterns
