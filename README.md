@@ -87,7 +87,8 @@ PR asking for it.
 - `jira issue link` prints the link as it reads ("A blocks B"), and its prompt and help say which issue gets which
   wording.
 - `jira issue edit` won't replace a description that embeds images unless `--allow-image-loss` is passed. [#1005]
-- An HTML response from an SSO redirect, VPN portal, or proxy gives a readable error. [#630]
+- An HTML response from an SSO redirect, VPN portal, or proxy gives a readable error, except in
+  `jira api`, which prints any response as it is. [#630]
 - Requests time out if Jira doesn't answer within 60s; set `timeout` in the config (or `JIRA_TIMEOUT`) to change it,
   `0` to wait forever. [#1041]
 - Releases ship SLSA provenance and an SBOM; every merge to `main` publishes a snapshot cask and Docker image.
@@ -1461,13 +1462,14 @@ jira board list
 is, for data no other command shows. It exits with an error if the status isn't 2xx.
 
 ```sh
+# Server and Data Center only have version 2 of the API: /rest/api/2/myself
 jira api /rest/api/3/myself
 
-# Quote paths with query parameters
-jira api '/rest/api/3/issue/ISSUE-1?fields=summary,status'
+# Quote paths with query parameters, and percent-encode special characters: %20 for a space, %23 for #
+jira api '/rest/api/3/search/jql?jql=project%20=%20PRJ&fields=summary,status'
 ```
 
-Unlike other commands, it doesn't reject a response that isn't JSON, so an SSO or proxy login page is printed too.
+Unlike most commands, it doesn't reject a response that isn't JSON, so an SSO or proxy login page is printed too.
 </details>
 
 ## Scripts
