@@ -1456,17 +1456,28 @@ jira board list
 ```
 </details>
 
-<details><summary>Call a Jira REST endpoint directly</summary>
+<details><summary>Make an authenticated request to Jira API</summary>
 
-`jira api` sends an authenticated `GET` request to a path on the configured server and prints the response body as it
-is, for data no other command shows. It exits with an error if the status isn't 2xx.
+`jira api` sends an authenticated request to a path on the configured server and prints the response body as it is, for
+anything no other command covers. It exits with an error if the status isn't 2xx.
 
 ```sh
-# Server and Data Center only have version 2 of the API: /rest/api/2/myself
-jira api /rest/api/3/myself
+# Read requests. Server and Data Center only have version 2 of the API: /rest/api/2/myself
+$ jira api /rest/api/3/myself
+$ jira api -X GET /rest/api/3/myself
 
 # Quote paths with query parameters, and percent-encode special characters: %20 for a space, %23 for #
-jira api '/rest/api/3/search/jql?jql=project%20=%20PRJ&fields=summary,status'
+$ jira api '/rest/api/3/search/jql?jql=project%20=%20PRJ&fields=summary,status'
+
+# Write requests. --input sends a file, or stdin with -, as JSON and defaults the method to POST
+$ cat issue.json | jira api /rest/api/3/issue --input -
+$ jira api -X PUT /rest/api/3/issue/ISS-123 --input issue.json
+
+# Add or override request headers. An Authorization header replaces the configured credentials
+$ jira api /rest/api/3/myself -H 'Accept-Language: de'
+
+# Print the response status and headers too, and leave out the body
+$ jira api --include --silent /rest/api/3/myself
 ```
 
 Unlike most commands, it doesn't reject a response that isn't JSON, so an SSO or proxy login page is printed too.

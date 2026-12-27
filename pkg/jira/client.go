@@ -425,6 +425,20 @@ func (c *Client) send(ctx context.Context, method, endpoint string, body []byte,
 		req.Header.Set(k, v)
 	}
 
+	c.setAuth(req)
+
+	httpClient := &http.Client{Transport: c.transport}
+
+	res, err = httpClient.Do(req)
+
+	return res, err
+}
+
+func (c *Client) setAuth(req *http.Request) {
+	if len(req.Header.Values("Authorization")) > 0 {
+		return
+	}
+
 	// Set default auth type to `basic`.
 	if c.authType == nil {
 		basic := AuthTypeBasic
@@ -443,12 +457,6 @@ func (c *Client) send(ctx context.Context, method, endpoint string, body []byte,
 	case string(AuthTypeBasic):
 		req.SetBasicAuth(c.login, c.token)
 	}
-
-	httpClient := &http.Client{Transport: c.transport}
-
-	res, err = httpClient.Do(req)
-
-	return res, err
 }
 
 func (c *Client) request(ctx context.Context, method, endpoint string, body []byte, headers Header) (*http.Response, error) {

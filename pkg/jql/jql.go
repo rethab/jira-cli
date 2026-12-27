@@ -155,6 +155,8 @@ func (j *JQL) Or(fn GroupFunc) *JQL {
 }
 
 // Raw sets the passed JQL query along with project context.
+//
+// The query is wrapped in parentheses since AND binds tighter than OR in JQL.
 func (j *JQL) Raw(q string) *JQL {
 	q = strings.TrimSpace(q)
 	if q == "" {
@@ -163,7 +165,7 @@ func (j *JQL) Raw(q string) *JQL {
 	if hasProjectFilter(q) {
 		j.filters = j.filters[1:]
 	}
-	j.filters = append(j.filters, q)
+	j.filters = append(j.filters, "("+q+")")
 	return j
 }
 
