@@ -353,17 +353,17 @@ func TestApplyShowAllIssues(t *testing.T) {
 		{
 			name:     "without user-supplied jql",
 			userJQL:  "",
-			expected: "project IS NOT EMPTY ORDER BY created DESC",
+			expected: "(project IS NOT EMPTY) ORDER BY created DESC",
 		},
 		{
 			name:     "preserves user-supplied jql",
 			userJQL:  `status="In Progress"`,
-			expected: `project IS NOT EMPTY AND status="In Progress" ORDER BY created DESC`,
+			expected: `(project IS NOT EMPTY AND status="In Progress") ORDER BY created DESC`,
 		},
 		{
 			name:     "user-supplied jql that filters on a project itself",
 			userJQL:  `project="OTHER" AND status="Done"`,
-			expected: `project IS NOT EMPTY AND project="OTHER" AND status="Done" ORDER BY created DESC`,
+			expected: `(project IS NOT EMPTY AND project="OTHER" AND status="Done") ORDER BY created DESC`,
 		},
 	}
 
@@ -397,7 +397,7 @@ func TestGetIssueQueryWithoutShowAllIssues(t *testing.T) {
 	got, err := getIssueQuery("TEST", &testFlagParser{jql: `status="In Progress"`}, false)
 	assert.NoError(t, err)
 
-	assert.Equal(t, `project="TEST" AND status="In Progress" ORDER BY created DESC`, got.Get())
+	assert.Equal(t, `project="TEST" AND (status="In Progress") ORDER BY created DESC`, got.Get())
 }
 
 // End-to-end guard on the flag-to-request wiring: -q used to be dropped on the
@@ -423,5 +423,5 @@ func TestSingleSprintViewShowAllIssuesSendsUserJQL(t *testing.T) {
 		singleSprintView(sprintQuery, flags, testBoardID, testSprintID, "TEST", server.URL, client, nil)
 	})
 
-	assert.Equal(t, `project IS NOT EMPTY AND status="In Progress" ORDER BY created DESC`, gotJQL)
+	assert.Equal(t, `(project IS NOT EMPTY AND status="In Progress") ORDER BY created DESC`, gotJQL)
 }

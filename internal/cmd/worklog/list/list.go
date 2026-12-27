@@ -91,6 +91,9 @@ func list(cmd *cobra.Command, _ []string) {
 	cmdutil.ExitIfError(err)
 
 	if len(entries) == 0 {
+		if plain {
+			return
+		}
 		cmdutil.Failed("No worklogs found for %q on %s", user, date)
 		return
 	}

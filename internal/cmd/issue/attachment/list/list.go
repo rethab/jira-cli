@@ -83,6 +83,9 @@ func list(cmd *cobra.Command, args []string) {
 	}
 
 	if len(attachments) == 0 {
+		if plain {
+			return
+		}
 		cmdutil.Failed("No attachments found for issue %q", issueKey)
 		return
 	}

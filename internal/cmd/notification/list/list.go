@@ -112,6 +112,9 @@ func list(cmd *cobra.Command, _ []string) {
 	}
 
 	if len(notifications) == 0 {
+		if plain {
+			return
+		}
 		kind := "notifications"
 		if unread {
 			kind = "unread notifications"

@@ -85,6 +85,9 @@ func list(cmd *cobra.Command, args []string) {
 	}
 
 	if len(comments) == 0 {
+		if plain {
+			return
+		}
 		cmdutil.Failed("No comments found for issue %q", issueKey)
 		return
 	}

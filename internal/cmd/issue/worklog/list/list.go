@@ -119,6 +119,9 @@ func list(cmd *cobra.Command, args []string) {
 	}
 
 	if len(worklogs) == 0 {
+		if plain {
+			return
+		}
 		cmdutil.Failed("No worklogs found for issue %q", issueKey)
 		return
 	}

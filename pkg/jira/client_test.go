@@ -100,6 +100,33 @@ func TestRequestRaw(t *testing.T) {
 	}
 }
 
+func TestRequestRawAuthorizationHeaderReplacesConfiguredAuth(t *testing.T) {
+	var got []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.Header.Values("Authorization")
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+
+	for _, authType := range []AuthType{AuthTypeBasic, AuthTypeBearer} {
+		t.Run(authType.String(), func(t *testing.T) {
+			client := NewClient(
+				Config{Server: server.URL, Login: "user", APIToken: "api-token", AuthType: &authType},
+				WithTimeout(3*time.Second),
+			)
+
+			resp, err := client.RequestRaw(
+				context.Background(), http.MethodGet, "/rest/api/3/myself", nil,
+				Header{"Authorization": "Bearer other-token"},
+			)
+			require.NoError(t, err)
+			_ = resp.Body.Close()
+
+			assert.Equal(t, []string{"Bearer other-token"}, got)
+		})
+	}
+}
+
 func TestRequestRawPassesNonJSONThrough(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain")
@@ -717,6 +744,11 @@ func TestRedactHeaders(t *testing.T) {
 			name:     "sensitive headers in any case are redacted, others kept",
 			dump:     "GET /rest HTTP/1.1\r\nHost: jira\r\nauthorization: Bearer t\r\nCookie: JSESSIONID=s\r\nAccept: */*\r\n\r\n",
 			expected: "GET /rest HTTP/1.1\r\nHost: jira\r\nauthorization: [REDACTED]\r\nCookie: [REDACTED]\r\nAccept: */*\r\n\r\n",
+		},
+		{
+			name:     "proxy and Cloudflare Access credentials are redacted",
+			dump:     "GET / HTTP/1.1\r\nProxy-Authorization: Basic x\r\nCf-Access-Token: t\r\nCf-Access-Client-Secret: s\r\n\r\n",
+			expected: "GET / HTTP/1.1\r\nProxy-Authorization: [REDACTED]\r\nCf-Access-Token: [REDACTED]\r\nCf-Access-Client-Secret: [REDACTED]\r\n\r\n",
 		},
 		{
 			name:     "body is kept byte for byte",
