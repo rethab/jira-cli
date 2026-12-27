@@ -746,6 +746,11 @@ func TestRedactHeaders(t *testing.T) {
 			expected: "GET /rest HTTP/1.1\r\nHost: jira\r\nauthorization: [REDACTED]\r\nCookie: [REDACTED]\r\nAccept: */*\r\n\r\n",
 		},
 		{
+			name:     "proxy and Cloudflare Access credentials are redacted",
+			dump:     "GET / HTTP/1.1\r\nProxy-Authorization: Basic x\r\nCf-Access-Token: t\r\nCf-Access-Client-Secret: s\r\n\r\n",
+			expected: "GET / HTTP/1.1\r\nProxy-Authorization: [REDACTED]\r\nCf-Access-Token: [REDACTED]\r\nCf-Access-Client-Secret: [REDACTED]\r\n\r\n",
+		},
+		{
 			name:     "body is kept byte for byte",
 			dump:     "POST /rest HTTP/1.1\r\nAuthorization: Basic x\r\n\r\n{\"a\":1}\r\n\r\nAuthorization: in body",
 			expected: "POST /rest HTTP/1.1\r\nAuthorization: [REDACTED]\r\n\r\n{\"a\":1}\r\n\r\nAuthorization: in body",

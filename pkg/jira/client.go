@@ -512,7 +512,9 @@ func bodySnippet(body io.Reader) string {
 const redactedValue = "[REDACTED]"
 
 // sensitiveHeaders lists headers whose values must be redacted in debug output.
-var sensitiveHeaders = []string{"Authorization", "Cookie", "Set-Cookie"}
+var sensitiveHeaders = []string{
+	"Authorization", "Proxy-Authorization", "Cookie", "Set-Cookie", cfAccessHeader, "Cf-Access-Client-Secret",
+}
 
 func dump(req *http.Request, res *http.Response) {
 	reqDump, _ := httputil.DumpRequest(req, true)
