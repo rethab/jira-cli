@@ -167,6 +167,15 @@ func invoke(cmd *cobra.Command, endpoint string) error {
 	}
 	defer func() { _ = resp.Body.Close() }()
 
+	// Following a 301, 302 or 303 turns a write into a GET without a body, so
+	// the page it ends at would pass for a successful write.
+	if resp.Request.Method != opts.method {
+		return fmt.Errorf(
+			"jira API request failed: %s was redirected to %s://%s%s and not performed",
+			opts.method, resp.Request.URL.Scheme, resp.Request.URL.Host, resp.Request.URL.Path,
+		)
+	}
+
 	if err := writeResponse(cmd.OutOrStdout(), resp, opts.include, opts.silent); err != nil {
 		return err
 	}

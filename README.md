@@ -1459,7 +1459,8 @@ jira board list
 <details><summary>Make an authenticated request to Jira API</summary>
 
 `jira api` sends an authenticated request to a path on the configured server and prints the response body as it is, for
-anything no other command covers. It exits with an error if the status isn't 2xx.
+anything no other command covers. It exits with an error if the status isn't 2xx, or if a redirect turned a write into a
+`GET`.
 
 ```sh
 # Read requests. Server and Data Center only have version 2 of the API: /rest/api/2/myself
